@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /admin/
+Disallow: /booking/success
+
+# Ganti URL di bawah jika sudah menggunakan domain kustom (.com / .id)
+Sitemap: https://dita-henna-art.vercel.app/sitemap.xml
