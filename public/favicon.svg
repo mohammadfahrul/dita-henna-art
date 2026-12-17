@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <defs>
+    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#D7C091" />
+      <stop offset="50%" stop-color="#C5A880" />
+      <stop offset="100%" stop-color="#A68244" />
+    </linearGradient>
+  </defs>
+  <rect width="100" height="100" rx="24" fill="#FAF7F2" />
+  <circle cx="50" cy="50" r="42" fill="none" stroke="url(#goldGrad)" stroke-width="2" stroke-dasharray="4,2" />
+  <!-- Stylized D Henna Monogram -->
+  <path d="M42 28 C55 28 64 36 64 50 C64 64 55 72 42 72 L36 72 L36 28 Z" fill="none" stroke="url(#goldGrad)" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="48" cy="50" r="4" fill="url(#goldGrad)" />
+  <path d="M48 38 C50 44 54 46 54 50 C54 54 50 56 48 62" fill="none" stroke="#DFB5A8" stroke-width="1.5" stroke-linecap="round" />
+</svg>

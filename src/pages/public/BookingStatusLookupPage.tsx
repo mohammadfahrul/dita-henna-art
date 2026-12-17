@@ -1,0 +1,817 @@
+import React, { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { motion, AnimatePresence } from 'motion/react';
+import { Search, ShieldCheck, CheckCircle2, Clock, AlertCircle, Calendar, Upload, MessageCircle, Loader2, Star, PenLine, Printer, CalendarClock, X, History } from 'lucide-react';
+import { bookingService } from '@/services/bookingService';
+import { paymentService } from '@/services/paymentService';
+import { settingsService, DEFAULT_SETTINGS, SystemSettings } from '@/services/settingsService';
+import { reviewService } from '@/services/reviewService';
+import { ReviewFormModal } from '@/components/common/ReviewFormModal';
+import { formatRupiah, createWhatsAppLink, getDaysDifference, formatIndonesianDate } from '@/utils/formatters';
+import { useToast } from '@/context/ToastContext';
+import { processImageFile, isSupportedImageFile } from '@/utils/imageUpload';
+import { openPrintableBookingInvoice } from '@/utils/bookingInvoice';
+import { PublicAvailabilityCalendar } from '@/components/common/PublicAvailabilityCalendar';
+import { ScrollWordHeading } from '@/components/common/ScrollWordHeading';
+
+const RECENT_CODES_KEY = 'dita_recent_booking_codes';
+
+export const BookingStatusLookupPage: React.FC = () => {
+  const [searchParams] = useSearchParams();
+  const [lookupMode, setLookupMode] = useState<'code' | 'recovery'>('code');
+  const [searchCode, setSearchCode] = useState(searchParams.get('code') || '');
+  const [recoveryWa, setRecoveryWa] = useState('');
+  const [recoveryDate, setRecoveryDate] = useState('');
+  const [recentCodes, setRecentCodes] = useState<Array<{ booking_code: string; customer_name?: string; event_date?: string }>>([]);
+  const [booking, setBooking] = useState<any | null>(null);
+  const [notFound, setNotFound] = useState(false);
+  const [isSearching, setIsSearching] = useState(false);
+  const [hasReviewed, setHasReviewed] = useState(false);
+  const [reviewModalOpen, setReviewModalOpen] = useState(false);
+  const [rescheduleModalOpen, setRescheduleModalOpen] = useState(false);
+  const [rescheduleDate, setRescheduleDate] = useState('');
+  const [rescheduleTime, setRescheduleTime] = useState('08:00');
+  const [rescheduleReason, setRescheduleReason] = useState('');
+  const [isSubmittingReschedule, setIsSubmittingReschedule] = useState(false);
+  const [pendingProofPreview, setPendingProofPreview] = useState<string | null>(null);
+  const [pendingProofFileName, setPendingProofFileName] = useState<string>('');
+  const [pendingProofNotes, setPendingProofNotes] = useState<string>('');
+  const [isPreparingProof, setIsPreparingProof] = useState(false);
+  const [isSubmittingProof, setIsSubmittingProof] = useState(false);
+  const [settings, setSettings] = useState<SystemSettings>(DEFAULT_SETTINGS);
+  const { success, error } = useToast();
+
+  useEffect(() => {
+    settingsService.getSettings().then(setSettings);
+
+    try {
+      const saved = JSON.parse(localStorage.getItem(RECENT_CODES_KEY) || '[]');
+      if (Array.isArray(saved)) setRecentCodes(saved);
+    } catch {
+      // ignore
+    }
+
+    const queryCode = searchParams.get('code');
+    if (queryCode) {
+      setSearchCode(queryCode);
+      lookupBooking(queryCode);
+    }
+  }, [searchParams]);
+
+  const rememberRecentBooking = (found: any) => {
+    if (!found?.booking_code) return;
+    try {
+      const existing = JSON.parse(localStorage.getItem(RECENT_CODES_KEY) || '[]');
+      const list = Array.isArray(existing) ? existing : [];
+      const entry = {
+        booking_code: found.booking_code,
+        customer_name: found.customer_name || '',
+        event_date: found.event_date || '',
+      };
+      const next = [entry, ...list.filter((item: any) => item.booking_code !== found.booking_code)].slice(0, 5);
+      localStorage.setItem(RECENT_CODES_KEY, JSON.stringify(next));
+      setRecentCodes(next);
+    } catch {
+      // ignore
+    }
+  };
+
+  const lookupBooking = async (code: string) => {
+    const clean = code.trim().toUpperCase();
+    if (!clean) return;
+
+    setIsSearching(true);
+    setNotFound(false);
+    try {
+      const found = await bookingService.getBookingByCode(clean);
+      if (found) {
+        setBooking(found);
+        setNotFound(false);
+        rememberRecentBooking(found);
+        const reviewed = await reviewService.hasReviewedBooking(found.booking_code);
+        setHasReviewed(reviewed);
+      } else {
+        setBooking(null);
+        setNotFound(true);
+      }
+    } catch {
+      setBooking(null);
+      setNotFound(true);
+    } finally {
+      setIsSearching(false);
+    }
+  };
+
+  const handleSearch = async (e: React.FormEvent) => {
+    e.preventDefault();
+    lookupBooking(searchCode);
+  };
+
+  const handleRecoverySearch = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!recoveryWa.trim() || !recoveryDate) {
+      error('Masukkan nomor WhatsApp dan tanggal acara Anda.');
+      return;
+    }
+
+    setIsSearching(true);
+    setNotFound(false);
+    try {
+      const found = await bookingService.findBookingByWhatsAppAndDate(recoveryWa, recoveryDate);
+      if (found) {
+        setBooking(found);
+        setSearchCode(found.booking_code);
+        setNotFound(false);
+        rememberRecentBooking(found);
+        const reviewed = await reviewService.hasReviewedBooking(found.booking_code);
+        setHasReviewed(reviewed);
+        success(`Kode booking ditemukan: ${found.booking_code}`);
+      } else {
+        setBooking(null);
+        setNotFound(true);
+      }
+    } catch {
+      setBooking(null);
+      setNotFound(true);
+    } finally {
+      setIsSearching(false);
+    }
+  };
+
+  const handleSelectProofFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!isSupportedImageFile(file)) {
+      error('Mohon pilih file gambar bukti transfer (JPG, PNG, WEBP, atau HEIC).');
+      e.target.value = '';
+      return;
+    }
+
+    setIsPreparingProof(true);
+    try {
+      const proofUrl = await processImageFile(file, { maxBytes: 300 * 1024 });
+      setPendingProofPreview(proofUrl);
+      setPendingProofFileName(file.name);
+    } catch (err: any) {
+      error(err.message || 'Gagal memproses foto bukti transfer.');
+    } finally {
+      setIsPreparingProof(false);
+      e.target.value = '';
+    }
+  };
+
+  const handleCancelPendingProof = () => {
+    setPendingProofPreview(null);
+    setPendingProofFileName('');
+    setPendingProofNotes('');
+  };
+
+  const handleConfirmUploadProof = async () => {
+    if (!booking || !pendingProofPreview) return;
+
+    setIsSubmittingProof(true);
+    try {
+      await paymentService.recordPayment({
+        booking_id: booking.id || booking.booking_code,
+        booking_code: booking.booking_code,
+        amount: booking.deposit_amount,
+        payment_method: 'BANK_TRANSFER',
+        proof_file_url: pendingProofPreview,
+        notes: pendingProofNotes.trim()
+          ? `Transfer DP 50% via Website Pelanggan (${pendingProofNotes.trim()})`
+          : 'Transfer DP 50% via Website Pelanggan',
+      });
+
+      await bookingService.updateStatus(
+        booking.id || booking.booking_code,
+        'DP_VERIFICATION',
+        'Client telah mengunggah bukti transfer DP.'
+      );
+
+      setBooking((prev: any) => ({
+        ...prev,
+        status: 'DP_VERIFICATION',
+        payment_proof_url: pendingProofPreview,
+      }));
+
+      setPendingProofPreview(null);
+      setPendingProofFileName('');
+      setPendingProofNotes('');
+      success('Bukti transfer DP berhasil dikirim! Tim admin akan segera memverifikasi pembayaran Anda.');
+    } catch (err: any) {
+      error(err.message || 'Gagal mengunggah bukti transfer.');
+    } finally {
+      setIsSubmittingProof(false);
+    }
+  };
+
+  const getStatusBadge = (status: string) => {
+    switch (status) {
+      case 'SUBMITTED':
+        return <span className="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 border border-amber-300">Menunggu Peninjauan Admin (SUBMITTED)</span>;
+      case 'UNDER_REVIEW':
+        return <span className="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-blue-100 text-blue-800 border border-blue-300">Sedang Ditinjau Admin (UNDER REVIEW)</span>;
+      case 'APPROVED':
+        return <span className="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 border border-emerald-300">Disetujui — Silakan Bayar DP (APPROVED)</span>;
+      case 'DP_VERIFICATION':
+        return <span className="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-purple-100 text-purple-800 border border-purple-300">Verifikasi Bukti DP Masuk</span>;
+      case 'CONFIRMED':
+        return <span className="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-emerald-600 text-white shadow-soft">Booking Resmi Dikonfirmasi (CONFIRMED)</span>;
+      case 'COMPLETED':
+        return <span className="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-taupe-800 text-white">Acara Selesai (COMPLETED)</span>;
+      case 'REJECTED':
+        return <span className="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-rose-100 text-rose-800 border border-rose-300">Permintaan Ditolak (REJECTED)</span>;
+      case 'CANCELLED':
+        return <span className="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-gray-100 text-gray-800 border border-gray-300">Dibatalkan (CANCELLED)</span>;
+      case 'RESCHEDULE_REQUESTED':
+        return <span className="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 border border-amber-300">Menunggu Persetujuan Ubah Jadwal</span>;
+      case 'RESCHEDULE_APPROVED':
+        return <span className="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 border border-emerald-300">Perubahan Jadwal Disetujui</span>;
+      case 'RESCHEDULE_REJECTED':
+        return <span className="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-rose-100 text-rose-800 border border-rose-300">Perubahan Jadwal Ditolak</span>;
+      default:
+        return <span className="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-gray-100 text-gray-800">{status}</span>;
+    }
+  };
+
+  const maxRescheduleDays = settings.max_reschedule_days_notice || 4;
+  const minBookingDays = settings.min_booking_days_notice || 7;
+  const canRequestReschedule = Boolean(
+    booking &&
+      ['SUBMITTED', 'UNDER_REVIEW', 'APPROVED', 'DP_VERIFICATION', 'CONFIRMED'].includes(booking.status) &&
+      getDaysDifference(booking.event_date) >= maxRescheduleDays
+  );
+
+  const handleRescheduleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!booking) return;
+    if (!rescheduleDate) {
+      error('Silakan pilih tanggal acara pengganti.');
+      return;
+    }
+    if (getDaysDifference(rescheduleDate) < minBookingDays) {
+      error(`Tanggal pengganti minimal H-${minBookingDays} dari hari ini.`);
+      return;
+    }
+    if (!rescheduleReason.trim()) {
+      error('Mohon tuliskan alasan pengajuan perubahan jadwal.');
+      return;
+    }
+
+    setIsSubmittingReschedule(true);
+    try {
+      const conflicts = await bookingService.checkConflicts(rescheduleDate);
+      if (conflicts.some((c) => c.conflict_type === 'CALENDAR_BLOCK')) {
+        error('Tanggal pengganti yang dipilih sedang ditutup. Silakan pilih tanggal lain.');
+        return;
+      }
+
+      const res = await bookingService.requestReschedule({
+        bookingCode: booking.booking_code,
+        newDate: rescheduleDate,
+        newTime: rescheduleTime,
+        reason: rescheduleReason,
+      });
+
+      if (!res.success) {
+        error(res.error || 'Gagal mengajukan perubahan jadwal.');
+        return;
+      }
+
+      setBooking((prev: any) => ({
+        ...prev,
+        status: 'RESCHEDULE_REQUESTED',
+        reschedule_notes: `Usulan jadwal baru: ${rescheduleDate} pukul ${rescheduleTime} WITA. Alasan: ${rescheduleReason.trim()}`,
+      }));
+      setRescheduleModalOpen(false);
+      setRescheduleReason('');
+      success('Pengajuan ubah jadwal berhasil dikirim dan sedang ditinjau oleh admin.');
+    } catch {
+      error('Terjadi kesalahan saat mengirim pengajuan ubah jadwal.');
+    } finally {
+      setIsSubmittingReschedule(false);
+    }
+  };
+
+  const waHelp = createWhatsAppLink(
+    settings.whatsapp_number,
+    `Halo Admin Dita Henna Art, saya ingin menanyakan status pemesanan dengan kode: ${booking?.booking_code || searchCode}`
+  );
+
+  return (
+    <div className="max-w-3xl mx-auto px-4 py-12 pb-24 space-y-8">
+      <div className="text-center space-y-3">
+        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-champagne-200 text-gold-600 text-xs font-semibold uppercase tracking-widest">
+          <ShieldCheck className="w-3.5 h-3.5" />
+          <span>Tracking Portal</span>
+        </div>
+        <ScrollWordHeading as="h1" start="top 95%" className="font-serif text-3xl sm:text-4xl text-taupe-900 font-normal">
+          Cek Status Permintaan Booking
+        </ScrollWordHeading>
+        <p className="text-xs sm:text-sm text-taupe-600 font-light max-w-md mx-auto">
+          Masukkan kode booking unik yang Anda peroleh saat mengirim formulir pemesanan untuk melihat perkembangan status secara real-time.
+        </p>
+      </div>
+
+      {/* Lookup Mode Switcher */}
+      <div className="max-w-lg mx-auto space-y-4">
+        <div className="grid grid-cols-2 p-1 rounded-2xl bg-champagne-100 border border-champagne-200">
+          {[
+            { key: 'code' as const, label: 'Punya Kode Booking' },
+            { key: 'recovery' as const, label: 'Lupa Kode? (WA + Tanggal)' },
+          ].map((tab) => {
+            const active = lookupMode === tab.key;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => {
+                  setLookupMode(tab.key);
+                  setNotFound(false);
+                }}
+                className={`relative py-2 px-3 rounded-xl text-xs font-semibold transition-colors ${
+                  active ? 'text-taupe-900' : 'text-taupe-500 hover:text-taupe-800'
+                }`}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="lookup-mode-pill"
+                    transition={{ type: 'spring', stiffness: 380, damping: 30 }}
+                    className="absolute inset-0 rounded-xl bg-white shadow-soft -z-10"
+                  />
+                )}
+                <span className="relative z-10">{tab.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Search Form */}
+        {lookupMode === 'code' ? (
+          <form onSubmit={handleSearch} className="flex gap-2">
+            <input
+              type="text"
+              placeholder="Contoh: DHA-202611-ABCD"
+              value={searchCode}
+              onChange={(e) => setSearchCode(e.target.value)}
+              className="flex-1 px-4 py-3 rounded-xl bg-white border border-champagne-300 focus:border-gold-500 focus:outline-none text-sm text-taupe-900 uppercase tracking-wider font-mono"
+            />
+            <button
+              type="submit"
+              disabled={isSearching}
+              className="btn-gold px-6 py-3 text-sm flex items-center gap-1.5"
+            >
+              {isSearching ? <Loader2 className="w-4 h-4 animate-spin" /> : <Search className="w-4 h-4" />}
+              <span>Cari</span>
+            </button>
+          </form>
+        ) : (
+          <form onSubmit={handleRecoverySearch} className="card-luxury p-4 rounded-2xl border border-champagne-300 space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="text-[11px] font-semibold text-taupe-600 block mb-1">
+                  Nomor WhatsApp Saat Booking
+                </label>
+                <input
+                  type="tel"
+                  required
+                  placeholder="081234567890"
+                  value={recoveryWa}
+                  onChange={(e) => setRecoveryWa(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-ivory-50 border border-champagne-300 focus:border-gold-500 focus:outline-none text-sm text-taupe-900"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] font-semibold text-taupe-600 block mb-1">
+                  Tanggal Acara
+                </label>
+                <input
+                  type="date"
+                  required
+                  value={recoveryDate}
+                  onChange={(e) => setRecoveryDate(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-ivory-50 border border-champagne-300 focus:border-gold-500 focus:outline-none text-sm text-taupe-900"
+                />
+              </div>
+            </div>
+            <button
+              type="submit"
+              disabled={isSearching}
+              className="w-full btn-gold py-2.5 text-xs sm:text-sm flex items-center justify-center gap-1.5"
+            >
+              {isSearching ? <Loader2 className="w-4 h-4 animate-spin" /> : <Search className="w-4 h-4" />}
+              <span>Temukan Booking Saya</span>
+            </button>
+          </form>
+        )}
+
+        {/* Recent Device Bookings Quick Chips */}
+        {recentCodes.length > 0 && (
+          <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+            <span className="text-[11px] text-taupe-400 inline-flex items-center gap-1">
+              <History className="w-3 h-3" />
+              <span>Terakhir di perangkat ini:</span>
+            </span>
+            {recentCodes.map((item) => (
+              <button
+                key={item.booking_code}
+                type="button"
+                onClick={() => {
+                  setLookupMode('code');
+                  setSearchCode(item.booking_code);
+                  lookupBooking(item.booking_code);
+                }}
+                className="px-2.5 py-1 rounded-full bg-white border border-champagne-300 hover:border-gold-400 text-[11px] font-mono font-semibold text-taupe-700 hover:text-gold-700 transition-colors"
+              >
+                {item.booking_code}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Not Found state */}
+      <AnimatePresence>
+        {notFound && (
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            className="card-luxury p-8 rounded-2xl text-center space-y-3 border-rose-200"
+          >
+            <AlertCircle className="w-8 h-8 text-rose-500 mx-auto" />
+            <h3 className="font-serif text-lg font-medium text-taupe-900">Data Booking Tidak Ditemukan</h3>
+            <p className="text-xs text-taupe-500 max-w-sm mx-auto font-light leading-relaxed">
+              {lookupMode === 'code'
+                ? <>Pastikan kode yang Anda masukkan sudah benar (contoh: <code>DHA-202611-XXXX</code>), atau gunakan tab <strong>Lupa Kode?</strong> dengan nomor WhatsApp dan tanggal acara.</>
+                : 'Pastikan nomor WhatsApp dan tanggal acara sesuai dengan yang Anda daftarkan saat pemesanan.'}
+            </p>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Booking Found Card */}
+      {booking && (
+        <div className="card-luxury p-6 sm:p-8 rounded-3xl border border-champagne-300 space-y-6 animate-in fade-in duration-200">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-champagne-200 pb-5">
+            <div>
+              <span className="text-[11px] font-mono text-taupe-400 block tracking-widest uppercase">KODE PEMESANAN</span>
+              <span className="font-mono text-2xl font-bold text-taupe-900">{booking.booking_code}</span>
+            </div>
+            <div>
+              {getStatusBadge(booking.status)}
+            </div>
+          </div>
+
+          {/* Details */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs sm:text-sm">
+            <div className="space-y-1">
+              <span className="text-taupe-400 text-xs block">Nama Pemesan:</span>
+              <p className="font-semibold text-taupe-900">{booking.customer_name}</p>
+            </div>
+            <div className="space-y-1">
+              <span className="text-taupe-400 text-xs block">Paket Henna:</span>
+              <p className="font-semibold text-taupe-900">{booking.package_name_snapshot}</p>
+            </div>
+            <div className="space-y-1">
+              <span className="text-taupe-400 text-xs block">Tanggal Acara:</span>
+              <p className="font-semibold text-taupe-900">{booking.event_date} (Pukul {booking.event_time} WITA)</p>
+            </div>
+            <div className="space-y-1">
+              <span className="text-taupe-400 text-xs block">Lokasi Acara:</span>
+              <p className="font-semibold text-taupe-900">{booking.event_address}, {booking.event_city}</p>
+            </div>
+          </div>
+
+          {/* Financials & DP */}
+          <div className="bg-ivory-100 p-5 rounded-2xl border border-champagne-200 space-y-2">
+            <div className="flex justify-between text-xs text-taupe-600">
+              <span>Harga Paket Utama:</span>
+              <span>{formatRupiah(booking.package_price_snapshot)}</span>
+            </div>
+            {booking.addons_total > 0 && (
+              <div className="flex justify-between text-xs text-taupe-600">
+                <span>Layanan Tambahan (Bridesmaid/Telapak Tangan):</span>
+                <span>{formatRupiah(booking.addons_total)}</span>
+              </div>
+            )}
+            <div className="pt-2 border-t border-champagne-200 flex justify-between font-bold text-taupe-900 text-sm">
+              <span>Down Payment (DP 50% Paket):</span>
+              <span className="text-gold-600 font-serif text-base">{formatRupiah(booking.deposit_amount)}</span>
+            </div>
+            <p className="text-[10px] text-taupe-400 pt-1">
+              *DP dihitung 50% dari harga paket utama saja. Biaya tambahan & transport dilunasi saat acara.
+            </p>
+          </div>
+
+          {/* If Approved: Upload DP Proof Section */}
+          {booking.status === 'APPROVED' && (
+            <div className="p-6 rounded-2xl bg-emerald-50 border border-emerald-200 space-y-4">
+              <div className="space-y-1">
+                <h4 className="font-serif text-lg font-semibold text-emerald-950">
+                  Permintaan Booking Telah Disetujui!
+                </h4>
+                <p className="text-xs text-emerald-800 leading-relaxed font-light">
+                  Silakan mentransfer Down Payment sebesar <strong>{formatRupiah(booking.deposit_amount)}</strong> ke rekening resmi kami untuk mengunci tanggal acara:
+                </p>
+                <div className="bg-white p-4 rounded-xl border border-emerald-300 text-xs text-taupe-900 font-mono mt-2 space-y-1.5">
+                  <p>Bank: <strong>{settings.bank_name}</strong></p>
+                  <p>No. Rekening: <strong>{settings.bank_account_number}</strong></p>
+                  <p>Atas Nama: <strong>{settings.bank_account_holder}</strong></p>
+                </div>
+              </div>
+
+              <div className="pt-2 space-y-4">
+                {!pendingProofPreview ? (
+                  <div>
+                    <label className="text-xs font-semibold text-emerald-900 block mb-2">
+                      Pilih Foto / Screenshot Bukti Transfer DP:
+                    </label>
+                    <label className="flex flex-col items-center justify-center gap-2 p-5 rounded-xl border-2 border-dashed border-emerald-300 bg-white/80 hover:bg-white hover:border-emerald-500 transition-all cursor-pointer text-center">
+                      {isPreparingProof ? (
+                        <>
+                          <Loader2 className="w-6 h-6 text-emerald-600 animate-spin" />
+                          <span className="text-xs font-medium text-emerald-900">Memproses gambar...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Upload className="w-6 h-6 text-emerald-600" />
+                          <span className="text-xs font-semibold text-emerald-950">
+                            Klik untuk memilih foto bukti transfer
+                          </span>
+                          <span className="text-[11px] text-emerald-700">
+                            Anda dapat meninjau foto terlebih dahulu sebelum dikirim ke admin.
+                          </span>
+                        </>
+                      )}
+                      <input
+                        type="file"
+                        accept="image/*"
+                        disabled={isPreparingProof}
+                        onChange={handleSelectProofFile}
+                        className="hidden"
+                      />
+                    </label>
+                  </div>
+                ) : (
+                  <div className="p-4 rounded-2xl bg-white border border-emerald-300 space-y-4 shadow-soft">
+                    <div className="flex items-center justify-between gap-2 border-b border-emerald-100 pb-2">
+                      <div>
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 block">
+                          Konfirmasi Pengiriman Bukti DP
+                        </span>
+                        <p className="text-xs font-medium text-taupe-900 truncate max-w-[240px] sm:max-w-sm">
+                          {pendingProofFileName || 'Foto Bukti Transfer'}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleCancelPendingProof}
+                        disabled={isSubmittingProof}
+                        className="text-xs text-rose-600 hover:text-rose-700 font-medium inline-flex items-center gap-1 disabled:opacity-50"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                        <span>Ganti / Batal</span>
+                      </button>
+                    </div>
+
+                    <div className="rounded-xl overflow-hidden border border-champagne-200 bg-ivory-50 p-2">
+                      <img
+                        src={pendingProofPreview}
+                        alt="Pratinjau Bukti Transfer DP"
+                        className="max-h-64 w-full object-contain mx-auto rounded-lg"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="text-[11px] font-semibold text-taupe-700 block mb-1">
+                        Nama Pengirim / Catatan Transfer (Opsional):
+                      </label>
+                      <input
+                        type="text"
+                        value={pendingProofNotes}
+                        onChange={(e) => setPendingProofNotes(e.target.value)}
+                        placeholder="Contoh: Transfer dari BCA a.n. Siti Aisyah"
+                        disabled={isSubmittingProof}
+                        className="w-full px-3 py-2 rounded-xl border border-champagne-300 focus:border-gold-500 focus:outline-none text-xs text-taupe-900"
+                      />
+                    </div>
+
+                    <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900">
+                      Pastikan foto bukti transfer terlihat jelas dengan nominal{' '}
+                      <strong>{formatRupiah(booking.deposit_amount)}</strong> sebelum menekan tombol kirim.
+                    </div>
+
+                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={handleCancelPendingProof}
+                        disabled={isSubmittingProof}
+                        className="px-4 py-2.5 rounded-xl border border-champagne-300 text-xs font-medium text-taupe-700 hover:bg-champagne-50 disabled:opacity-50"
+                      >
+                        Pilih Ulang Foto
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleConfirmUploadProof}
+                        disabled={isSubmittingProof}
+                        className="btn-gold px-5 py-2.5 text-xs font-semibold flex items-center justify-center gap-2 disabled:opacity-60"
+                      >
+                        {isSubmittingProof ? (
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                        ) : (
+                          <CheckCircle2 className="w-4 h-4" />
+                        )}
+                        <span>{isSubmittingProof ? 'Mengirim Bukti...' : 'Kirim Bukti Pembayaran DP'}</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {booking.status === 'DP_VERIFICATION' && (
+            <div className="p-4 rounded-xl bg-purple-50 border border-purple-200 text-xs text-purple-900 space-y-1">
+              <strong className="block text-purple-950 font-semibold">Bukti Transfer Sedang Diverifikasi Admin Finance:</strong>
+              <p className="font-light leading-relaxed">
+                Terima kasih telah mengunggah bukti pembayaran DP. Kami sedang mencocokkan mutasi bank. Status akan diperbarui ke <strong>CONFIRMED</strong> setelah dana terverifikasi.
+              </p>
+            </div>
+          )}
+
+          {booking.status === 'CONFIRMED' && (
+            <div className="p-4 rounded-xl bg-emerald-100/70 border border-emerald-300 text-xs text-emerald-900 space-y-1">
+              <strong className="block text-emerald-950 font-semibold">Booking Resmi Dikonfirmasi:</strong>
+              <p className="font-light leading-relaxed">
+                Jadwal Anda telah resmi tercatat di kalender operasional Dita Henna Art. Sampai jumpa di hari bahagia Anda!
+              </p>
+            </div>
+          )}
+
+          {/* Post-Service Client Review Prompt */}
+          {(booking.status === 'COMPLETED' || booking.status === 'CONFIRMED') && (
+            <div className="p-5 rounded-2xl bg-champagne-100/80 border border-gold-300/70 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="space-y-1">
+                <div className="flex items-center gap-1.5 text-gold-600 font-semibold text-xs">
+                  <Star className="w-4 h-4 fill-gold-400 text-gold-400" />
+                  <span>Ulasan Pengalaman Layanan</span>
+                </div>
+                {hasReviewed ? (
+                  <p className="text-xs text-emerald-800 font-medium">
+                    Terima kasih! Ulasan Anda untuk booking ini sudah diterima dan ditampilkan di website.
+                  </p>
+                ) : (
+                  <p className="text-xs text-taupe-600 font-light">
+                    Acara sudah selesai? Bagikan kesan Anda agar calon pengantin lain semakin yakin!
+                  </p>
+                )}
+              </div>
+
+              {!hasReviewed && (
+                <button
+                  type="button"
+                  onClick={() => setReviewModalOpen(true)}
+                  className="btn-gold text-xs px-4 py-2.5 flex items-center gap-1.5 shrink-0"
+                >
+                  <PenLine className="w-3.5 h-3.5" />
+                  <span>Tulis Ulasan</span>
+                </button>
+              )}
+            </div>
+          )}
+
+          <div className="pt-2 flex flex-wrap items-center justify-between gap-3 border-t border-champagne-200">
+            <a
+              href={waHelp}
+              target="_blank"
+              rel="noreferrer"
+              className="text-xs text-taupe-600 hover:text-gold-600 flex items-center gap-1.5"
+            >
+              <MessageCircle className="w-4 h-4 text-emerald-500" />
+              <span>Ada pertanyaan mengenai booking ini? Chat Admin WhatsApp</span>
+            </a>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {canRequestReschedule && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRescheduleDate('');
+                    setRescheduleTime(booking.event_time || '08:00');
+                    setRescheduleModalOpen(true);
+                  }}
+                  className="px-3.5 py-2 rounded-xl border border-champagne-300 hover:border-gold-400 bg-white text-xs font-medium text-taupe-800 flex items-center gap-1.5 transition-colors"
+                >
+                  <CalendarClock className="w-3.5 h-3.5 text-gold-600" />
+                  <span>Ajukan Ubah Jadwal</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => openPrintableBookingInvoice(booking, settings)}
+                className="px-3.5 py-2 rounded-xl bg-taupe-900 hover:bg-taupe-800 text-ivory-50 text-xs font-medium flex items-center gap-1.5 transition-colors"
+              >
+                <Printer className="w-3.5 h-3.5 text-gold-300" />
+                <span>Cetak / Unduh Bukti PDF</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Client Reschedule Request Modal */}
+      {booking && rescheduleModalOpen && (
+        <div className="fixed inset-0 z-50 bg-taupe-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-ivory-50 rounded-3xl max-w-md w-full p-6 space-y-4 border border-champagne-300 shadow-2xl max-h-[90vh] overflow-y-auto">
+            <div className="flex items-start justify-between border-b border-champagne-200 pb-3">
+              <div>
+                <span className="badge-gold text-[10px]">Maksimal H-{maxRescheduleDays}</span>
+                <h3 className="font-serif text-lg font-medium text-taupe-900 mt-1">
+                  Pengajuan Ubah Jadwal Acara
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setRescheduleModalOpen(false)}
+                className="p-1 text-taupe-400 hover:text-taupe-800"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleRescheduleSubmit} className="space-y-4 text-xs">
+              <div className="p-3 rounded-xl bg-white border border-champagne-200 text-taupe-600">
+                Jadwal saat ini: <strong className="text-taupe-900">{formatIndonesianDate(booking.event_date)} ({booking.event_time} WITA)</strong>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="font-semibold text-taupe-700 block">Pilih Tanggal Pengganti:</label>
+                <PublicAvailabilityCalendar
+                  selectedDate={rescheduleDate}
+                  minBookingDays={minBookingDays}
+                  onSelectDate={(d) => setRescheduleDate(d)}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="font-semibold text-taupe-700 block">Jam Acara Baru (WITA):</label>
+                <input
+                  type="time"
+                  required
+                  value={rescheduleTime}
+                  onChange={(e) => setRescheduleTime(e.target.value)}
+                  className="w-full p-2.5 rounded-xl border border-champagne-300 bg-white text-taupe-900"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="font-semibold text-taupe-700 block">Alasan Perubahan Jadwal:</label>
+                <textarea
+                  rows={2}
+                  required
+                  value={rescheduleReason}
+                  onChange={(e) => setRescheduleReason(e.target.value)}
+                  placeholder="Contoh: Perubahan jadwal akad dari pihak keluarga"
+                  className="w-full p-2.5 rounded-xl border border-champagne-300 bg-white text-taupe-900 resize-none"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2 border-t border-champagne-200">
+                <button
+                  type="button"
+                  onClick={() => setRescheduleModalOpen(false)}
+                  className="px-4 py-2 rounded-xl text-taupe-600 hover:bg-champagne-200/60"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSubmittingReschedule}
+                  className="btn-gold px-5 py-2.5 flex items-center gap-1.5 disabled:opacity-50"
+                >
+                  <span>{isSubmittingReschedule ? 'Mengirim...' : 'Kirim Pengajuan'}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {booking && (
+        <ReviewFormModal
+          isOpen={reviewModalOpen}
+          onClose={() => setReviewModalOpen(false)}
+          onSubmitted={() => setHasReviewed(true)}
+          prefill={{
+            bookingCode: booking.booking_code,
+            clientName: booking.customer_name,
+            eventInfo: `${booking.event_type} — ${booking.event_city}`,
+          }}
+        />
+      )}
+    </div>
+  );
+};

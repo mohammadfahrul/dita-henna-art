@@ -1,0 +1,158 @@
+import React, { useState, useEffect } from 'react';
+import { useParams, Link, Navigate } from 'react-router-dom';
+import { CheckCircle2, Calendar, ArrowLeft, MessageCircle, AlertCircle, Loader2 } from 'lucide-react';
+import { packageService } from '@/services/packageService';
+import { settingsService, DEFAULT_SETTINGS, SystemSettings } from '@/services/settingsService';
+import { Package } from '@/types/database.types';
+import { formatRupiah, createWhatsAppLink, getImageFrameStyle } from '@/utils/formatters';
+import { ScrollWordHeading } from '@/components/common/ScrollWordHeading';
+
+export const PackageDetailPage: React.FC = () => {
+  const { slug } = useParams<{ slug: string }>();
+  const [pkg, setPkg] = useState<Package | null>(null);
+  const [settings, setSettings] = useState<SystemSettings>(DEFAULT_SETTINGS);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [notFound, setNotFound] = useState<boolean>(false);
+
+  useEffect(() => {
+    const loadDetail = async () => {
+      try {
+        const [packages, setts] = await Promise.all([
+          packageService.getPackages(),
+          settingsService.getSettings(),
+        ]);
+        const match = packages.find((p) => p.slug === slug);
+        if (match) {
+          setPkg(match);
+        } else {
+          setNotFound(true);
+        }
+        setSettings(setts);
+      } catch (err) {
+        console.error('Error loading package detail:', err);
+        setNotFound(true);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    loadDetail();
+  }, [slug]);
+
+  if (notFound) {
+    return <Navigate to="/packages" replace />;
+  }
+
+  if (isLoading || !pkg) {
+    return (
+      <div className="min-h-[50vh] flex flex-col items-center justify-center gap-3">
+        <Loader2 className="w-8 h-8 text-gold-500 animate-spin" />
+        <span className="text-xs text-taupe-500 tracking-wider">Memuat detail paket...</span>
+      </div>
+    );
+  }
+
+  const deposit = Math.round(pkg.price * 0.5);
+  const waLink = createWhatsAppLink(
+    settings.whatsapp_number,
+    `Halo Dita Henna Art, saya ingin berkonsultasi mengenai ${pkg.name}.`
+  );
+
+  return (
+    <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-12 pb-24">
+      {/* Back button */}
+      <Link
+        to="/packages"
+        className="inline-flex items-center gap-2 text-sm text-taupe-600 hover:text-gold-600 transition-colors"
+      >
+        <ArrowLeft className="w-4 h-4" />
+        <span>Kembali ke Seluruh Paket</span>
+      </Link>
+
+      <div className="card-luxury rounded-3xl overflow-hidden border border-champagne-300">
+        <div className="relative aspect-[21/9] sm:aspect-[21/8] overflow-hidden">
+          <img
+            src={pkg.image_url}
+            alt={pkg.name}
+            className="w-full h-full object-cover"
+            style={getImageFrameStyle(pkg.image_frame)}
+          />
+        </div>
+
+        <div className="p-6 sm:p-10 space-y-8">
+          <div className="space-y-2">
+            <span className="badge-gold">Official Package</span>
+            <ScrollWordHeading as="h1" start="top 95%" className="font-serif text-3xl sm:text-4xl lg:text-5xl font-medium text-taupe-900">
+              {pkg.name}
+            </ScrollWordHeading>
+            <p className="text-sm text-taupe-600 font-light max-w-xl">{pkg.tagline}</p>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-center bg-champagne-100/60 p-6 rounded-2xl border border-champagne-200">
+            <div>
+              <span className="text-xs uppercase tracking-wider text-taupe-500 block">Investasi Total</span>
+              <span className="font-serif text-3xl font-bold text-taupe-900">{formatRupiah(pkg.price)}</span>
+            </div>
+            <div>
+              <span className="text-xs uppercase tracking-wider text-gold-600 block font-semibold">Down Payment (DP 50%)</span>
+              <span className="font-serif text-2xl font-bold text-gold-600">{formatRupiah(deposit)}</span>
+            </div>
+            <div className="md:text-right">
+              <Link
+                to={`/booking?package=${pkg.slug}`}
+                className="btn-gold text-sm px-6 py-3 w-full sm:w-auto inline-flex items-center justify-center gap-2"
+              >
+                <Calendar className="w-4 h-4" />
+                <span>Pilih Paket Ini</span>
+              </Link>
+            </div>
+          </div>
+
+          <div className="space-y-4">
+            <h3 className="font-serif text-2xl text-taupe-900 font-medium">Deskripsi Lengkap</h3>
+            <p className="text-base text-taupe-600 leading-relaxed font-light">{pkg.description}</p>
+          </div>
+
+          <div className="space-y-4">
+            <h3 className="font-serif text-2xl text-taupe-900 font-medium">Fasilitas yang Termasuk</h3>
+            <ul className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              {pkg.features?.map((f, i) => (
+                <li key={i} className="flex items-start gap-3 bg-white p-4 rounded-xl border border-champagne-200 text-sm text-taupe-700">
+                  <CheckCircle2 className="w-4 h-4 text-gold-500 shrink-0 mt-0.5" />
+                  <span>{f}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="p-5 rounded-2xl bg-ivory-100 border border-champagne-300 space-y-2">
+            <h4 className="text-xs uppercase tracking-wider font-semibold text-taupe-700 flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 text-gold-500" />
+              <span>Ketentuan Press On Nails</span>
+            </h4>
+            <p className="text-xs text-taupe-600 leading-relaxed font-light">
+              Seluruh paket telah mencakup 1 pasang Press On Nails cantik yang dipinjamkan dan wajib dikembalikan setelah acara selesai. Denda kehilangan/kerusakan sebesar {formatRupiah(settings.press_on_nails_penalty)}.
+            </p>
+          </div>
+
+          <div className="pt-6 border-t border-champagne-200 flex flex-col sm:flex-row items-center justify-between gap-4">
+            <a
+              href={waLink}
+              target="_blank"
+              rel="noreferrer"
+              className="text-sm text-taupe-600 hover:text-gold-600 flex items-center gap-2"
+            >
+              <MessageCircle className="w-4 h-4 text-emerald-500" />
+              <span>Ada pertanyaan mengenai paket ini? Tanya kami via WhatsApp</span>
+            </a>
+            <Link
+              to={`/booking?package=${pkg.slug}`}
+              className="btn-primary text-sm px-8 py-3"
+            >
+              Ajukan Request Booking
+            </Link>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};

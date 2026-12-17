@@ -1,0 +1,19 @@
+{
+  "name": "Dita Henna Art — Admin & Booking",
+  "short_name": "Dita Henna",
+  "description": "Sistem reservasi dan notifikasi operasional Dita Henna Art.",
+  "start_url": "/admin/notifications",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FAF7F2",
+  "theme_color": "#C5A880",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

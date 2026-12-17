@@ -1,0 +1,96 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  body {
+    @apply bg-ivory-50 text-taupe-700 font-sans selection:bg-gold-200 selection:text-taupe-900;
+  }
+
+  /* Custom subtle scrollbar */
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #FAF7F2;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #D9C8B5;
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #C5A880;
+  }
+}
+
+@layer components {
+  /* Luxury Button Variants */
+  .btn-primary {
+    @apply inline-flex items-center justify-center px-6 py-3 rounded-full bg-taupe-700 text-ivory-50 font-medium tracking-wide shadow-soft transition-all duration-300 hover:bg-taupe-800 hover:shadow-soft-md active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none;
+  }
+
+  .btn-gold {
+    @apply inline-flex items-center justify-center px-6 py-3 rounded-full bg-gradient-to-r from-gold-400 via-gold-500 to-gold-400 text-white font-medium tracking-wide shadow-gold-glow transition-all duration-300 hover:brightness-105 active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none;
+  }
+
+  .btn-secondary {
+    @apply inline-flex items-center justify-center px-6 py-3 rounded-full bg-champagne-200 text-taupe-700 font-medium tracking-wide border border-champagne-300 transition-all duration-300 hover:bg-champagne-300 active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none;
+  }
+
+  .btn-outline {
+    @apply inline-flex items-center justify-center px-6 py-3 rounded-full bg-transparent text-taupe-700 font-medium tracking-wide border border-gold-400/60 transition-all duration-300 hover:bg-gold-50 hover:border-gold-500 active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none;
+  }
+
+  /* Luxury Card */
+  .card-luxury {
+    @apply bg-white/80 backdrop-blur-md border border-champagne-200/80 rounded-luxury shadow-soft transition-all duration-300 hover:shadow-soft-md;
+  }
+
+  /* Subtle Gold Badge */
+  .badge-gold {
+    @apply inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-gold-50 text-gold-600 border border-gold-200;
+  }
+
+  /* Section Title */
+  .section-tag {
+    @apply text-xs tracking-[0.2em] uppercase font-semibold text-gold-500;
+  }
+
+  .section-heading {
+    @apply font-serif text-3xl sm:text-4xl lg:text-5xl font-normal text-taupe-800 tracking-tight;
+  }
+}
+
+@keyframes toastSlideIn {
+  0% {
+    opacity: 0;
+    transform: translateY(-14px) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes toastProgress {
+  0% {
+    transform: scaleX(1);
+  }
+  100% {
+    transform: scaleX(0);
+  }
+}
+
+.animate-toast-in {
+  animation: toastSlideIn 0.32s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-toast-progress {
+  transform-origin: left center;
+  animation: toastProgress linear forwards;
+}
