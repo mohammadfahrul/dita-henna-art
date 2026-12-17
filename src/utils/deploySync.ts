@@ -6,6 +6,19 @@ import { AdditionalService, Package, PortfolioItem } from '@/types/database.type
 import { idbSet } from '@/utils/localMediaStore';
 import { resolveStorageImageUrl } from '@/utils/imageUpload';
 
+function ensureUuid(id?: string): string {
+  const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  if (id && uuidRe.test(id)) return id;
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    const v = c === 'x' ? r : (r & 0x3) | 0x8;
+    return v.toString(16);
+  });
+}
+
 export interface ProductionConfigBundle {
   version: number;
   exportedAt: string;
@@ -206,9 +219,9 @@ export async function syncLocalConfigToSupabase(): Promise<{
         ? await resolveStorageImageUrl(pkg.image_url, 'packages', 'package-images')
         : pkg.image_url;
 
-      await supabase.from('packages').upsert(
+      const { error: pkgErr } = await supabase.from('packages').upsert(
         {
-          id: pkg.id,
+          id: ensureUuid(pkg.id),
           slug: pkg.slug,
           name: pkg.name,
           tagline: pkg.tagline,
@@ -219,15 +232,18 @@ export async function syncLocalConfigToSupabase(): Promise<{
           sort_order: pkg.sort_order,
           updated_at: new Date().toISOString(),
         },
-        { onConflict: 'id' }
+        { onConflict: 'slug' }
       );
+      if (pkgErr) {
+        console.warn('Supabase sync package warning:', pkgErr.message);
+      }
     }
 
     // 4. Sync Additional Services
     for (const svc of bundle.additionalServices) {
-      await supabase.from('additional_services').upsert(
+      const { error: svcErr } = await supabase.from('additional_services').upsert(
         {
-          id: svc.id,
+          id: ensureUuid(svc.id),
           code: svc.code,
           name: svc.name,
           unit: svc.unit,
@@ -237,19 +253,23 @@ export async function syncLocalConfigToSupabase(): Promise<{
           sort_order: (svc as any).sort_order ?? 0,
           updated_at: new Date().toISOString(),
         },
-        { onConflict: 'id' }
+        { onConflict: 'code' }
       );
+      if (svcErr) {
+        console.warn('Supabase sync service warning:', svcErr.message);
+      }
     }
 
     // 5. Sync Portfolio Items
+    let syncedPortfolio = 0;
     for (const item of bundle.portfolio) {
       const imageUrl = item.image_url?.startsWith('data:')
         ? await resolveStorageImageUrl(item.image_url, 'portfolio', 'portfolio')
         : item.image_url;
 
-      await supabase.from('portfolio_items').upsert(
+      const { error: portErr } = await supabase.from('portfolio_items').upsert(
         {
-          id: item.id,
+          id: ensureUuid(item.id),
           title: item.title,
           category: item.category,
           image_url: imageUrl,
@@ -260,11 +280,20 @@ export async function syncLocalConfigToSupabase(): Promise<{
         },
         { onConflict: 'id' }
       );
+      if (portErr) {
+        return {
+          synced: false,
+          portfolioCount: syncedPortfolio,
+          packagesCount: bundle.packages.length,
+          error: `Gagal menyimpan portofolio "${item.title}": ${portErr.message}`,
+        };
+      }
+      syncedPortfolio += 1;
     }
 
     return {
       synced: true,
-      portfolioCount: bundle.portfolio.length,
+      portfolioCount: syncedPortfolio,
       packagesCount: bundle.packages.length,
     };
   } catch (err: any) {
