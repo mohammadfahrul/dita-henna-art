@@ -149,7 +149,7 @@ export async function importProductionConfigBundle(
   let supabaseSynced = false;
   let syncError: string | undefined;
   if (isSupabaseConfigured) {
-    const syncRes = await syncLocalConfigToSupabase();
+    const syncRes = await syncLocalConfigToSupabase(bundle);
     supabaseSynced = syncRes.synced;
     syncError = syncRes.error;
   }
@@ -171,7 +171,9 @@ export async function importProductionConfigBundle(
  * Mendorong portofolio, paket, layanan tambahan, dan pengaturan dari browser lokal
  * langsung ke Supabase Storage & Database (untuk persiapan live / production).
  */
-export async function syncLocalConfigToSupabase(): Promise<{
+export async function syncLocalConfigToSupabase(
+  overrideBundle?: ProductionConfigBundle
+): Promise<{
   synced: boolean;
   portfolioCount: number;
   packagesCount: number;
@@ -187,7 +189,7 @@ export async function syncLocalConfigToSupabase(): Promise<{
   }
 
   try {
-    const bundle = await exportProductionConfigBundle();
+    const bundle = overrideBundle || (await exportProductionConfigBundle());
 
     // 1. Sync System Settings (upload any data: image URLs first)
     for (const [k, rawVal] of Object.entries(bundle.settings)) {
