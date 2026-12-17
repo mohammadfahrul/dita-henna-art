@@ -97,7 +97,12 @@ export async function exportProductionConfigBundle(): Promise<ProductionConfigBu
  */
 export async function importProductionConfigBundle(
   bundle: ProductionConfigBundle
-): Promise<{ localSaved: boolean; supabaseSynced: boolean; counts: { portfolio: number; packages: number } }> {
+): Promise<{
+  localSaved: boolean;
+  supabaseSynced: boolean;
+  syncError?: string;
+  counts: { portfolio: number; packages: number };
+}> {
   if (!bundle || typeof bundle !== 'object' || !bundle.settings) {
     throw new Error('Format file konfigurasi tidak valid.');
   }
@@ -142,9 +147,11 @@ export async function importProductionConfigBundle(
   }
 
   let supabaseSynced = false;
+  let syncError: string | undefined;
   if (isSupabaseConfigured) {
     const syncRes = await syncLocalConfigToSupabase();
     supabaseSynced = syncRes.synced;
+    syncError = syncRes.error;
   }
 
   window.dispatchEvent(new Event('dita-settings-updated'));
@@ -152,6 +159,7 @@ export async function importProductionConfigBundle(
   return {
     localSaved: true,
     supabaseSynced,
+    syncError,
     counts: {
       portfolio: portList.length,
       packages: pkgList.length,
@@ -270,11 +278,11 @@ export async function syncLocalConfigToSupabase(): Promise<{
       const { error: portErr } = await supabase.from('portfolio_items').upsert(
         {
           id: ensureUuid(item.id),
-          title: item.title,
-          category: item.category,
+          title: item.title || 'Karya Henna',
+          category: item.category || 'Bridal',
           image_url: imageUrl,
           description: item.description || '',
-          is_published: item.is_published,
+          is_published: item.is_published ?? true,
           sort_order: item.sort_order ?? 0,
           updated_at: new Date().toISOString(),
         },

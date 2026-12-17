@@ -1394,11 +1394,17 @@ export const SystemSettingsPage: React.FC = () => {
                             const parsed = JSON.parse(text);
                             const res = await importProductionConfigBundle(parsed);
                             setSettings(await settingsService.getSettings());
-                            success(
-                              `Impor berhasil (${res.counts.portfolio} portofolio, ${res.counts.packages} paket)${
-                                res.supabaseSynced ? ' & otomatis tersinkron ke Supabase!' : '.'
-                              }`
-                            );
+                            if (res.syncError) {
+                              toastError(
+                                `Tersimpan lokal (${res.counts.portfolio} portofolio), namun gagal sinkron ke Supabase: ${res.syncError}`
+                              );
+                            } else {
+                              success(
+                                `Impor berhasil (${res.counts.portfolio} portofolio, ${res.counts.packages} paket)${
+                                  res.supabaseSynced ? ' & otomatis tersinkron ke Supabase!' : '.'
+                                }`
+                              );
+                            }
                           } catch (err: any) {
                             toastError(err?.message || 'Gagal mengimpor file konfigurasi.');
                           } finally {
