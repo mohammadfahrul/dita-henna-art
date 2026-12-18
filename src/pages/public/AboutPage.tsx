@@ -6,14 +6,20 @@ import { createWhatsAppLink, getImageFrameStyle } from '@/utils/formatters';
 import { ScrollWordHeading } from '@/components/common/ScrollWordHeading';
 import { MotionCard } from '@/components/common/MotionCard';
 import { RollingNumber } from '@/components/common/RollingNumber';
+import { LuxuryPhotoCard } from '@/components/common/LuxuryPhotoCard';
 
 export const AboutPage: React.FC = () => {
   const [settings, setSettings] = useState<SystemSettings>(DEFAULT_SETTINGS);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
 
   useEffect(() => {
     const loadSettings = async () => {
-      const data = await settingsService.getSettings();
-      setSettings(data);
+      try {
+        const data = await settingsService.getSettings();
+        setSettings(data);
+      } finally {
+        setIsLoading(false);
+      }
     };
     loadSettings();
 
@@ -39,8 +45,6 @@ export const AboutPage: React.FC = () => {
     settings.whatsapp_number,
     'Halo Dita Henna Art, saya ingin tahu lebih banyak tentang layanan Anda.'
   );
-
-  const profilePhoto = settings.dita_about_image || '/images/profile-dita.jpg';
 
   return (
     <div className="space-y-20 pb-16">
@@ -101,11 +105,13 @@ export const AboutPage: React.FC = () => {
 
           <div className="relative">
             <div className="relative rounded-3xl overflow-hidden shadow-soft-lg border-4 border-white aspect-[4/5] bg-champagne-100">
-              <img
-                src={profilePhoto}
+              <LuxuryPhotoCard
+                src={settings.dita_about_image}
+                isLoading={isLoading}
                 alt="Dita — Founder & Professional Henna Artist"
-                className="w-full h-full object-cover transition-all duration-300"
+                className="w-full h-full"
                 style={getImageFrameStyle(settings.dita_about_image_frame)}
+                emptyLabel="Foto profil belum ditetapkan"
               />
               <div className="absolute inset-x-0 bottom-0 h-44 bg-gradient-to-t from-taupe-950/85 via-taupe-950/60 to-transparent backdrop-blur-md [mask-image:linear-gradient(to_top,black_65%,transparent_100%)] pointer-events-none" />
               <div className="absolute bottom-5 left-5 right-5 text-white drop-shadow-sm">

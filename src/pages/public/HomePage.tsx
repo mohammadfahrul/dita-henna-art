@@ -27,6 +27,7 @@ import { ReviewFormModal } from '@/components/common/ReviewFormModal';
 import { ScrollWordHeading } from '@/components/common/ScrollWordHeading';
 import { MotionCard } from '@/components/common/MotionCard';
 import { SkeletonCard } from '@/components/common/SkeletonCard';
+import { LuxuryPhotoCard } from '@/components/common/LuxuryPhotoCard';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { Package, PortfolioItem } from '@/types/database.types';
 import { formatRupiah, createWhatsAppLink, parseSocialLink, getImageFrameStyle } from '@/utils/formatters';
@@ -172,13 +173,15 @@ export const HomePage: React.FC = () => {
           {/* Visual Showcase */}
           <div className="space-y-4">
             <div className="relative mx-auto max-w-md lg:max-w-none rounded-3xl overflow-hidden shadow-soft-lg border-4 border-white bg-champagne-100">
-              <img
-                src={settings.home_showcase_image || DEFAULT_SETTINGS.home_showcase_image}
+              <LuxuryPhotoCard
+                src={settings.home_showcase_image}
+                isLoading={isLoading}
                 alt="Dita Henna Art Craftsmanship"
-                className="w-full h-[420px] sm:h-[460px] object-cover transition-transform duration-700"
+                className="w-full h-[420px] sm:h-[460px]"
                 style={getImageFrameStyle(settings.home_showcase_image_frame)}
+                emptyLabel="Foto showcase belum ditetapkan"
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-taupe-950/40 via-transparent to-transparent pointer-events-none" />
+              <div className="absolute inset-0 bg-gradient-to-t from-taupe-950/35 via-transparent to-transparent pointer-events-none" />
             </div>
 
             {/* Experience Card (Neatly positioned below the image, no overlapping collision) */}

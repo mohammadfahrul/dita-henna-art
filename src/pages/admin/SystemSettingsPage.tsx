@@ -489,7 +489,7 @@ export const SystemSettingsPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={async () => {
-                          const defUrl = '/images/profile-dita.jpg';
+                          const defUrl = '';
                           const defFrame = { zoom: 100, posX: 50, posY: 15 };
                           setSettings((prev) => ({
                             ...prev,
@@ -498,19 +498,19 @@ export const SystemSettingsPage: React.FC = () => {
                           }));
                           await settingsService.updateSetting('dita_about_image', defUrl);
                           await settingsService.updateSetting('dita_about_image_frame', defFrame);
-                          success('Foto menu About dikembalikan ke bawaan.');
+                          success('Foto menu About dikosongkan.');
                         }}
                         className="text-[11px] text-taupe-500 hover:text-taupe-800 flex items-center gap-1 shrink-0 pt-1"
-                        title="Reset foto About"
+                        title="Hapus foto About"
                       >
                         <RotateCcw className="w-3 h-3" />
-                        <span>Reset</span>
+                        <span>Kosongkan</span>
                       </button>
                     </div>
 
                     <div className="flex items-center justify-center py-1">
                       <HoverEditableImage
-                        src={settings.dita_about_image || '/images/profile-dita.jpg'}
+                        src={settings.dita_about_image || ''}
                         alt="Foto Halaman About"
                         frame={settings.dita_about_image_frame}
                         aspectClass="aspect-[4/5]"
@@ -1482,11 +1482,11 @@ export const SystemSettingsPage: React.FC = () => {
             activeEditor.type === 'brand_logo'
               ? settings.brand_logo || ''
               : activeEditor.type === 'account_avatar'
-                ? profile?.avatar_url || '/images/profile-dita.jpg'
+                ? profile?.avatar_url || ''
                 : activeEditor.type === 'about_image'
-                  ? settings.dita_about_image || '/images/profile-dita.jpg'
+                  ? settings.dita_about_image || ''
                   : activeEditor.type === 'home_showcase_image'
-                    ? settings.home_showcase_image || DEFAULT_SETTINGS.home_showcase_image!
+                    ? settings.home_showcase_image || ''
                     : activeEditor.pkg.image_url
           }
           initialFrame={
