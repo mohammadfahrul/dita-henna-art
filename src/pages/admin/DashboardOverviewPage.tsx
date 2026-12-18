@@ -22,6 +22,8 @@ import { formatRupiah, formatIndonesianDate, getDaysDifference, createWhatsAppLi
 import { buildGoogleMapsUrl } from '@/utils/geo';
 import { useAuth } from '@/context/AuthContext';
 import { bookingService } from '@/services/bookingService';
+import { paymentService } from '@/services/paymentService';
+import { Payment } from '@/types/database.types';
 import { ScrollWordHeading } from '@/components/common/ScrollWordHeading';
 import { MotionCard } from '@/components/common/MotionCard';
 import { RollingNumber } from '@/components/common/RollingNumber';
@@ -29,18 +31,21 @@ import { RollingNumber } from '@/components/common/RollingNumber';
 export const DashboardOverviewPage: React.FC = () => {
   const { profile, role } = useAuth();
   const [bookings, setBookings] = useState<any[]>([]);
+  const [payments, setPayments] = useState<Payment[]>([]);
 
   useEffect(() => {
     let active = true;
-    bookingService
-      .getBookings()
-      .then((data) => {
-        if (active && Array.isArray(data)) {
-          setBookings(data);
-        }
+    Promise.all([
+      bookingService.getBookings(),
+      paymentService.getPayments().catch(() => [] as Payment[]),
+    ])
+      .then(([bookingData, paymentData]) => {
+        if (!active) return;
+        if (Array.isArray(bookingData)) setBookings(bookingData);
+        if (Array.isArray(paymentData)) setPayments(paymentData);
       })
       .catch((err) => {
-        console.error('Error loading dashboard bookings:', err);
+        console.error('Error loading dashboard data:', err);
       });
     return () => {
       active = false;
@@ -57,6 +62,11 @@ export const DashboardOverviewPage: React.FC = () => {
   const totalRevenue = bookings
     .filter((b) => b.status === 'CONFIRMED' || b.status === 'COMPLETED')
     .reduce((sum, b) => sum + (b.total_amount || 0), 0);
+
+  const pendingActionBookings = bookings.filter(
+    (b) => b.status === 'SUBMITTED' || b.status === 'UNDER_REVIEW'
+  );
+  const pendingActionPayments = payments.filter((p) => p.status === 'PENDING');
 
   const imminentReminders = bookings
     .filter((b) => {
@@ -96,58 +106,158 @@ export const DashboardOverviewPage: React.FC = () => {
 
       {/* KPI Statistic Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
-        <MotionCard index={0} hoverY={-3} hoverScale={1.008} className="card-luxury p-5 rounded-2xl border border-champagne-300 space-y-2">
-          <div className="flex items-center justify-between text-taupe-400">
-            <span className="text-xs uppercase tracking-wider font-semibold">Total Booking</span>
-            <div className="w-8 h-8 rounded-xl bg-champagne-100 flex items-center justify-center text-taupe-700">
-              <CalendarCheck className="w-4 h-4" />
+        <Link to="/admin/bookings" className="block group focus:outline-none">
+          <MotionCard index={0} hoverY={-3} hoverScale={1.008} className="card-luxury p-5 rounded-2xl border border-champagne-300 group-hover:border-gold-400 transition-colors space-y-2 h-full">
+            <div className="flex items-center justify-between text-taupe-400">
+              <span className="text-xs uppercase tracking-wider font-semibold">Total Booking</span>
+              <div className="w-8 h-8 rounded-xl bg-champagne-100 flex items-center justify-center text-taupe-700">
+                <CalendarCheck className="w-4 h-4" />
+              </div>
             </div>
-          </div>
-          <p className="font-serif text-3xl font-bold text-taupe-900">
-            <RollingNumber value={totalBookings} duration={0.75} />
-          </p>
-          <span className="text-[11px] text-taupe-500 block">Akumulasi keseluruhan permintaan</span>
-        </MotionCard>
+            <p className="font-serif text-3xl font-bold text-taupe-900">
+              <RollingNumber value={totalBookings} duration={0.75} />
+            </p>
+            <span className="text-[11px] text-taupe-500 flex items-center justify-between">
+              <span>Akumulasi keseluruhan permintaan</span>
+              <ArrowUpRight className="w-3.5 h-3.5 opacity-0 group-hover:opacity-100 text-gold-600 transition-opacity shrink-0" />
+            </span>
+          </MotionCard>
+        </Link>
 
-        <MotionCard index={1} hoverY={-3} hoverScale={1.008} className="card-luxury p-5 rounded-2xl border border-champagne-300 space-y-2">
-          <div className="flex items-center justify-between text-amber-600">
-            <span className="text-xs uppercase tracking-wider font-semibold">Booking Baru</span>
-            <div className="w-8 h-8 rounded-xl bg-amber-50 flex items-center justify-center text-amber-600">
-              <Clock className="w-4 h-4" />
+        <Link to="/admin/bookings?tab=PENDING" className="block group focus:outline-none">
+          <MotionCard index={1} hoverY={-3} hoverScale={1.008} className="card-luxury p-5 rounded-2xl border border-champagne-300 group-hover:border-amber-400 transition-colors space-y-2 h-full">
+            <div className="flex items-center justify-between text-amber-600">
+              <span className="text-xs uppercase tracking-wider font-semibold">Booking Baru</span>
+              <div className="w-8 h-8 rounded-xl bg-amber-50 flex items-center justify-center text-amber-600">
+                <Clock className="w-4 h-4" />
+              </div>
             </div>
-          </div>
-          <p className="font-serif text-3xl font-bold text-amber-700">
-            <RollingNumber value={newBookings} duration={0.75} />
-          </p>
-          <span className="text-[11px] text-amber-600 block">Menunggu peninjauan admin</span>
-        </MotionCard>
+            <p className="font-serif text-3xl font-bold text-amber-700">
+              <RollingNumber value={newBookings} duration={0.75} />
+            </p>
+            <span className="text-[11px] text-amber-600 flex items-center justify-between">
+              <span>Menunggu peninjauan admin</span>
+              <ArrowUpRight className="w-3.5 h-3.5 opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
+            </span>
+          </MotionCard>
+        </Link>
 
-        <MotionCard index={2} hoverY={-3} hoverScale={1.008} className="card-luxury p-5 rounded-2xl border border-champagne-300 space-y-2">
-          <div className="flex items-center justify-between text-emerald-600">
-            <span className="text-xs uppercase tracking-wider font-semibold">Confirmed</span>
-            <div className="w-8 h-8 rounded-xl bg-emerald-50 flex items-center justify-center text-emerald-600">
-              <CheckCircle2 className="w-4 h-4" />
+        <Link to="/admin/bookings?tab=CONFIRMED" className="block group focus:outline-none">
+          <MotionCard index={2} hoverY={-3} hoverScale={1.008} className="card-luxury p-5 rounded-2xl border border-champagne-300 group-hover:border-emerald-400 transition-colors space-y-2 h-full">
+            <div className="flex items-center justify-between text-emerald-600">
+              <span className="text-xs uppercase tracking-wider font-semibold">Confirmed</span>
+              <div className="w-8 h-8 rounded-xl bg-emerald-50 flex items-center justify-center text-emerald-600">
+                <CheckCircle2 className="w-4 h-4" />
+              </div>
             </div>
-          </div>
-          <p className="font-serif text-3xl font-bold text-emerald-700">
-            <RollingNumber value={confirmedBookings} duration={0.75} />
-          </p>
-          <span className="text-[11px] text-emerald-600 block">DP terverifikasi & jadwal terkunci</span>
-        </MotionCard>
+            <p className="font-serif text-3xl font-bold text-emerald-700">
+              <RollingNumber value={confirmedBookings} duration={0.75} />
+            </p>
+            <span className="text-[11px] text-emerald-600 flex items-center justify-between">
+              <span>DP terverifikasi & jadwal terkunci</span>
+              <ArrowUpRight className="w-3.5 h-3.5 opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
+            </span>
+          </MotionCard>
+        </Link>
 
-        <MotionCard index={3} hoverY={-3} hoverScale={1.008} className="card-luxury p-5 rounded-2xl border border-champagne-300 space-y-2">
-          <div className="flex items-center justify-between text-gold-600">
-            <span className="text-xs uppercase tracking-wider font-semibold">Estimasi Pemasukan</span>
-            <div className="w-8 h-8 rounded-xl bg-gold-50 flex items-center justify-center text-gold-600">
-              <TrendingUp className="w-4 h-4" />
+        <Link to="/admin/payments" className="block group focus:outline-none">
+          <MotionCard index={3} hoverY={-3} hoverScale={1.008} className="card-luxury p-5 rounded-2xl border border-champagne-300 group-hover:border-gold-400 transition-colors space-y-2 h-full">
+            <div className="flex items-center justify-between text-gold-600">
+              <span className="text-xs uppercase tracking-wider font-semibold">Estimasi Pemasukan</span>
+              <div className="w-8 h-8 rounded-xl bg-gold-50 flex items-center justify-center text-gold-600">
+                <TrendingUp className="w-4 h-4" />
+              </div>
             </div>
-          </div>
-          <p className="font-serif text-2xl sm:text-3xl font-bold text-gold-700">
-            <RollingNumber value={totalRevenue} duration={0.9} formatValue={formatRupiah} />
-          </p>
-          <span className="text-[11px] text-taupe-500 block">Dari booking confirmed & selesai</span>
-        </MotionCard>
+            <p className="font-serif text-2xl sm:text-3xl font-bold text-gold-700">
+              <RollingNumber value={totalRevenue} duration={0.9} formatValue={formatRupiah} />
+            </p>
+            <span className="text-[11px] text-taupe-500 flex items-center justify-between">
+              <span>Dari booking confirmed & selesai</span>
+              <ArrowUpRight className="w-3.5 h-3.5 opacity-0 group-hover:opacity-100 text-gold-600 transition-opacity shrink-0" />
+            </span>
+          </MotionCard>
+        </Link>
       </div>
+
+      {/* Actionable Queue ("Butuh Tindakan Segera") */}
+      {(pendingActionBookings.length > 0 || pendingActionPayments.length > 0) && (
+        <div className="bg-white p-5 sm:p-6 rounded-3xl border border-amber-200 shadow-soft space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-champagne-100 pb-3">
+            <div className="flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-600">
+                <AlertCircle className="w-4 h-4" />
+              </div>
+              <div>
+                <h3 className="font-serif text-lg font-semibold text-taupe-900">
+                  Butuh Tindakan Segera
+                </h3>
+                <p className="text-xs text-taupe-500">
+                  Antrean permintaan booking baru dan bukti resi DP yang menunggu konfirmasi Anda.
+                </p>
+              </div>
+            </div>
+            <span className="px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 border border-amber-200 text-[11px] font-semibold w-fit">
+              {pendingActionBookings.length + pendingActionPayments.length} Antrean
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {pendingActionPayments.slice(0, 4).map((p) => {
+              const pCode = (p as any).bookings?.booking_code || (p as any).booking_code || p.booking_id;
+              const custName = (p as any).bookings?.customer_name || 'Klien';
+              return (
+                <div
+                  key={`pay-${p.id}`}
+                  className="p-3.5 rounded-2xl bg-champagne-50/80 border border-champagne-200 flex items-center justify-between gap-3"
+                >
+                  <div className="min-w-0">
+                    <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-800 mb-1">
+                      Verifikasi Resi DP
+                    </span>
+                    <p className="text-xs font-semibold text-taupe-900 truncate">
+                      {custName} <span className="font-mono text-taupe-500">({pCode})</span>
+                    </p>
+                    <p className="text-[11px] text-gold-700 font-mono font-semibold">
+                      {formatRupiah(p.amount)}
+                    </p>
+                  </div>
+                  <Link
+                    to="/admin/payments"
+                    className="btn-gold text-[11px] px-3 py-1.5 shrink-0"
+                  >
+                    Cek Resi
+                  </Link>
+                </div>
+              );
+            })}
+
+            {pendingActionBookings.slice(0, 4).map((b) => (
+              <div
+                key={`book-${b.booking_code}`}
+                className="p-3.5 rounded-2xl bg-champagne-50/80 border border-champagne-200 flex items-center justify-between gap-3"
+              >
+                <div className="min-w-0">
+                  <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-100 text-blue-800 mb-1">
+                    Booking Baru Masuk
+                  </span>
+                  <p className="text-xs font-semibold text-taupe-900 truncate">
+                    {b.customer_name} <span className="font-mono text-taupe-500">({b.booking_code})</span>
+                  </p>
+                  <p className="text-[11px] text-taupe-500">
+                    Acara: {formatIndonesianDate(b.event_date)}
+                  </p>
+                </div>
+                <Link
+                  to={`/admin/bookings/${b.booking_code}`}
+                  className="px-3 py-1.5 rounded-xl bg-taupe-900 hover:bg-taupe-800 text-ivory-50 text-[11px] font-medium shrink-0 transition-colors"
+                >
+                  Tinjau
+                </Link>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Imminent Event Reminders (H-3 to Day-0) */}
       {imminentReminders.length > 0 && (

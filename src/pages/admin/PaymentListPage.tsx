@@ -297,7 +297,97 @@ export const PaymentListPage: React.FC = () => {
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+            {/* Mobile Card View (< md) */}
+            <div className="md:hidden divide-y divide-champagne-100">
+              {filteredPayments.map((p) => {
+                const code = getPaymentBookingCode(p);
+                return (
+                  <div key={`mp-${p.id}`} className="p-4 space-y-3 bg-white">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <Link
+                          to={`/admin/bookings/${code}`}
+                          className="font-mono text-xs font-bold text-taupe-900 hover:text-gold-700 underline"
+                        >
+                          {code}
+                        </Link>
+                        {(p as any).bookings?.customer_name && (
+                          <p className="text-xs font-medium text-taupe-800 mt-0.5">
+                            {(p as any).bookings.customer_name}
+                          </p>
+                        )}
+                        <p className="text-[10px] text-taupe-400">
+                          {formatIndonesianDate(p.created_at?.split('T')[0] || '')}
+                        </p>
+                      </div>
+
+                      {p.status === 'VERIFIED' ? (
+                        <span className="px-2.5 py-1 rounded-full text-[11px] font-medium bg-emerald-100 text-emerald-800 border border-emerald-200 flex items-center gap-1 shrink-0">
+                          <CheckCircle2 className="w-3 h-3" />
+                          <span>Terverifikasi</span>
+                        </span>
+                      ) : p.status === 'PENDING' ? (
+                        <span className="px-2.5 py-1 rounded-full text-[11px] font-medium bg-amber-100 text-amber-800 border border-amber-200 flex items-center gap-1 shrink-0">
+                          <Clock className="w-3 h-3" />
+                          <span>Perlu Verifikasi</span>
+                        </span>
+                      ) : (
+                        <span className="px-2.5 py-1 rounded-full text-[11px] font-medium bg-rose-100 text-rose-800 border border-rose-200 flex items-center gap-1 shrink-0">
+                          <XCircle className="w-3 h-3" />
+                          <span>Ditolak</span>
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 bg-champagne-50/70 p-3 rounded-xl border border-champagne-200/80 text-xs">
+                      <div>
+                        <span className="text-[10px] text-taupe-400 block">
+                          {p.payment_type === 'DP' ? 'Down Payment (50%)' : p.payment_type} •{' '}
+                          {p.payment_method === 'BANK_TRANSFER' ? 'Transfer Bank' : p.payment_method}
+                        </span>
+                        <p className="font-mono font-bold text-sm text-taupe-900">
+                          {formatRupiah(p.amount)}
+                        </p>
+                      </div>
+                      {p.proof_file_url ? (
+                        <button
+                          type="button"
+                          onClick={() => openVerifyModal(p)}
+                          className="inline-flex items-center gap-1.5 text-xs text-gold-700 font-semibold underline shrink-0"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                          <span>Lihat Resi</span>
+                        </button>
+                      ) : (
+                        <span className="text-[11px] text-taupe-400 italic">Tanpa lampiran</span>
+                      )}
+                    </div>
+
+                    <div className="flex items-center justify-end">
+                      {p.status === 'PENDING' ? (
+                        <button
+                          onClick={() => openVerifyModal(p)}
+                          className="w-full btn-gold text-xs py-2 flex items-center justify-center gap-1"
+                        >
+                          Verifikasi Pembayaran
+                        </button>
+                      ) : (
+                        <button
+                          onClick={() => openVerifyModal(p)}
+                          className="w-full py-2 rounded-xl bg-champagne-100 hover:bg-champagne-200 text-taupe-700 text-xs font-medium transition-colors"
+                        >
+                          Lihat Detail
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Desktop Table View (>= md) */}
+            <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="bg-champagne-50/70 text-taupe-600 uppercase tracking-wider text-[10px] font-semibold border-b border-champagne-200">
                 <tr>
@@ -401,7 +491,8 @@ export const PaymentListPage: React.FC = () => {
                 ))}
               </tbody>
             </table>
-          </div>
+            </div>
+          </>
         )}
       </div>
 

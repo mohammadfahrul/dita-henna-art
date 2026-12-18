@@ -28,6 +28,7 @@ import {
   Check,
   Camera,
   Star,
+  Search,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
@@ -35,8 +36,10 @@ import { ImagePreviewModal } from '@/components/admin/ImagePreviewModal';
 import { getImageFrameStyle } from '@/utils/formatters';
 import { settingsService, DEFAULT_SETTINGS, SystemSettings } from '@/services/settingsService';
 import { notificationService } from '@/services/adminOpsService';
+import { bookingService } from '@/services/bookingService';
+import { paymentService } from '@/services/paymentService';
 import { supabase, isSupabaseConfigured } from '@/services/supabase';
-import { Notification } from '@/types/database.types';
+import { Notification, Booking, Payment } from '@/types/database.types';
 import {
   NOTIFICATION_CHANNEL_NAME,
   registerNotificationServiceWorker,
@@ -53,6 +56,11 @@ export const AdminLayout: React.FC = () => {
   const [avatarModalOpen, setAvatarModalOpen] = useState(false);
   const [settings, setSettings] = useState<SystemSettings>(DEFAULT_SETTINGS);
   const [unreadNotifCount, setUnreadNotifCount] = useState(0);
+  const [pendingBookingsCount, setPendingBookingsCount] = useState(0);
+  const [pendingPaymentsCount, setPendingPaymentsCount] = useState(0);
+  const [quickSearchQuery, setQuickSearchQuery] = useState('');
+  const [allBookingsCache, setAllBookingsCache] = useState<Booking[]>([]);
+  const [allPaymentsCache, setAllPaymentsCache] = useState<Payment[]>([]);
   const seenNotifIdsRef = useRef<Set<string>>(new Set());
   const lenisRef = useRef<Lenis | null>(null);
   const location = useLocation();
@@ -122,8 +130,18 @@ export const AdminLayout: React.FC = () => {
 
     const syncUnreadCount = async () => {
       try {
-        const list = await notificationService.getNotifications();
+        const [list, bookingsList, paymentsList] = await Promise.all([
+          notificationService.getNotifications(),
+          bookingService.getBookings().catch(() => [] as Booking[]),
+          paymentService.getPayments().catch(() => [] as Payment[]),
+        ]);
         setUnreadNotifCount(list.filter((n) => !n.is_read).length);
+        setAllBookingsCache(bookingsList);
+        setAllPaymentsCache(paymentsList);
+        setPendingBookingsCount(
+          bookingsList.filter((b) => b.status === 'SUBMITTED' || b.status === 'UNDER_REVIEW').length
+        );
+        setPendingPaymentsCount(paymentsList.filter((p) => p.status === 'PENDING').length);
       } catch {
         // ignore
       }
@@ -253,22 +271,60 @@ export const AdminLayout: React.FC = () => {
     return <Navigate to="/admin/login" state={{ from: location }} replace />;
   }
 
-  const navItems = [
-    { label: 'Dashboard', path: '/admin/dashboard', icon: LayoutDashboard, module: 'dashboard' },
-    { label: 'Manajemen Booking', path: '/admin/bookings', icon: CalendarCheck, module: 'bookings' },
-    { label: 'Kalender Acara', path: '/admin/calendar', icon: CalendarIcon, module: 'calendar' },
-    { label: 'Data Pelanggan', path: '/admin/customers', icon: Users, module: 'customers' },
-    { label: 'Pembayaran & DP', path: '/admin/payments', icon: CreditCard, module: 'payments' },
-    { label: 'Paket Henna', path: '/admin/packages', icon: Package, module: 'packages' },
-    { label: 'Layanan Tambahan', path: '/admin/services', icon: Layers, module: 'services' },
-    { label: 'Galeri Portofolio', path: '/admin/portfolio', icon: ImageIcon, module: 'portfolio' },
-    { label: 'Ulasan Klien', path: '/admin/reviews', icon: Star, module: 'portfolio' },
-    { label: 'Hak Royal Bride', path: '/admin/entitlements', icon: Crown, module: 'bookings' },
-    { label: 'Notifikasi', path: '/admin/notifications', icon: Bell, module: 'notifications' },
-    { label: 'Manajemen Admin', path: '/admin/admins', icon: UserCheck, module: 'admins', superAdminOnly: true },
-    { label: 'Audit Logs', path: '/admin/audit-logs', icon: ClipboardList, module: 'audit_logs', superAdminOnly: true },
-    { label: 'Pengaturan Sistem', path: '/admin/settings', icon: Settings, module: 'settings', superAdminOnly: true },
+  const navGroups = [
+    {
+      title: 'Operasional',
+      items: [
+        { label: 'Dashboard', path: '/admin/dashboard', icon: LayoutDashboard, module: 'dashboard' },
+        { label: 'Manajemen Booking', path: '/admin/bookings', icon: CalendarCheck, module: 'bookings', badgeCount: pendingBookingsCount },
+        { label: 'Kalender Acara', path: '/admin/calendar', icon: CalendarIcon, module: 'calendar' },
+        { label: 'Pembayaran & DP', path: '/admin/payments', icon: CreditCard, module: 'payments', badgeCount: pendingPaymentsCount },
+        { label: 'Hak Royal Bride', path: '/admin/entitlements', icon: Crown, module: 'bookings' },
+      ],
+    },
+    {
+      title: 'Katalog & Konten',
+      items: [
+        { label: 'Paket Henna', path: '/admin/packages', icon: Package, module: 'packages' },
+        { label: 'Layanan Tambahan', path: '/admin/services', icon: Layers, module: 'services' },
+        { label: 'Galeri Portofolio', path: '/admin/portfolio', icon: ImageIcon, module: 'portfolio' },
+        { label: 'Ulasan Klien', path: '/admin/reviews', icon: Star, module: 'portfolio' },
+      ],
+    },
+    {
+      title: 'Pelanggan & Sistem',
+      items: [
+        { label: 'Data Pelanggan', path: '/admin/customers', icon: Users, module: 'customers' },
+        { label: 'Notifikasi', path: '/admin/notifications', icon: Bell, module: 'notifications', badgeCount: unreadNotifCount },
+        { label: 'Manajemen Admin', path: '/admin/admins', icon: UserCheck, module: 'admins', superAdminOnly: true },
+        { label: 'Audit Logs', path: '/admin/audit-logs', icon: ClipboardList, module: 'audit_logs', superAdminOnly: true },
+        { label: 'Pengaturan Sistem', path: '/admin/settings', icon: Settings, module: 'settings', superAdminOnly: true },
+      ],
+    },
   ];
+
+  const quickSearchResults = quickSearchQuery.trim()
+    ? allBookingsCache
+        .filter((b) => {
+          const q = quickSearchQuery.trim().toLowerCase();
+          const matchingPayment = allPaymentsCache.find(
+            (p) =>
+              p.booking_id === b.id ||
+              ((p as any).bookings?.booking_code || (p as any).booking_code || '').toUpperCase() ===
+                b.booking_code.toUpperCase()
+          );
+          const receiptCode = matchingPayment
+            ? `resi-${matchingPayment.id.replace(/[^a-zA-Z0-9]/g, '').slice(0, 8).toLowerCase()}`
+            : '';
+          return (
+            b.booking_code.toLowerCase().includes(q) ||
+            b.customer_name.toLowerCase().includes(q) ||
+            b.customer_whatsapp.includes(q) ||
+            receiptCode.includes(q)
+          );
+        })
+        .slice(0, 6)
+    : [];
 
   const handleLogout = async () => {
     await logout();
@@ -299,14 +355,39 @@ export const AdminLayout: React.FC = () => {
             <p className="text-[10px] text-gold-300 tracking-wider uppercase">{role?.replace('_', ' ')}</p>
           </div>
         </div>
-        <button
-          onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-          className="p-1.5 rounded-lg text-taupe-300 hover:text-white"
-          aria-label="Toggle menu"
-        >
-          {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
-        </button>
+        <div className="flex items-center gap-1.5">
+          {hasPermission('notifications') && (
+            <Link
+              to="/admin/notifications"
+              className="relative p-2 rounded-lg text-taupe-300 hover:text-gold-300 transition-colors"
+              aria-label="Notifikasi"
+            >
+              <Bell className="w-5 h-5" />
+              {unreadNotifCount > 0 && (
+                <span className="absolute top-1 right-1 min-w-[16px] h-4 px-1 rounded-full bg-gold-500 text-taupe-950 text-[9px] font-bold flex items-center justify-center leading-none">
+                  {unreadNotifCount > 99 ? '99+' : unreadNotifCount}
+                </span>
+              )}
+            </Link>
+          )}
+          <button
+            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            className="p-1.5 rounded-lg text-taupe-300 hover:text-white"
+            aria-label="Toggle menu"
+          >
+            {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+          </button>
+        </div>
       </div>
+
+      {/* Mobile Drawer Backdrop */}
+      {mobileMenuOpen && (
+        <div
+          onClick={() => setMobileMenuOpen(false)}
+          className="fixed inset-0 bg-taupe-950/60 backdrop-blur-[2px] z-30 md:hidden"
+          aria-hidden="true"
+        />
+      )}
 
       {/* Sidebar Navigation (Desktop & Mobile Drawer) */}
       <aside
@@ -349,46 +430,114 @@ export const AdminLayout: React.FC = () => {
             </Link>
           </div>
 
-          {/* Navigation Links */}
-          <nav data-lenis-prevent className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
-            {navItems.map((item) => {
-              // Permission check
-              if (item.superAdminOnly && role !== 'SUPER_ADMIN') {
-                return null;
-              }
-              if (!item.superAdminOnly && item.module !== 'dashboard' && !hasPermission(item.module)) {
-                return null;
-              }
+          {/* Quick Global Search */}
+          <div className="px-3 pt-3 pb-1 relative">
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-taupe-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={quickSearchQuery}
+                onChange={(e) => setQuickSearchQuery(e.target.value)}
+                placeholder="Cari nama, DHA-, RESI-..."
+                className="w-full pl-8 pr-7 py-2 rounded-xl bg-taupe-950/70 border border-taupe-800 focus:border-gold-500/60 focus:outline-none text-[11px] text-ivory-100 placeholder-taupe-500"
+              />
+              {quickSearchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setQuickSearchQuery('')}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-taupe-400 hover:text-ivory-100 text-xs"
+                  aria-label="Bersihkan pencarian"
+                >
+                  ✕
+                </button>
+              )}
+            </div>
 
-              const Icon = item.icon;
-              const active = isActive(item.path);
+            {quickSearchQuery.trim() && (
+              <div className="absolute left-3 right-3 top-full mt-1 bg-taupe-950 border border-taupe-700 rounded-xl shadow-2xl z-50 overflow-hidden max-h-64 overflow-y-auto">
+                {quickSearchResults.length === 0 ? (
+                  <p className="px-3 py-2.5 text-[11px] text-taupe-400 italic">
+                    Tidak ada booking cocok.
+                  </p>
+                ) : (
+                  quickSearchResults.map((b) => (
+                    <button
+                      key={b.booking_code}
+                      type="button"
+                      onClick={() => {
+                        setQuickSearchQuery('');
+                        setMobileMenuOpen(false);
+                        navigate(`/admin/bookings/${b.booking_code}`);
+                      }}
+                      className="w-full text-left px-3 py-2 hover:bg-taupe-800/80 border-b border-taupe-800/60 last:border-b-0 transition-colors"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-[11px] font-semibold text-gold-300">
+                          {b.booking_code}
+                        </span>
+                        <span className="text-[10px] text-taupe-400 truncate">
+                          {b.event_date}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-ivory-100 truncate">{b.customer_name}</p>
+                    </button>
+                  ))
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Navigation Links */}
+          <nav data-lenis-prevent className="flex-1 overflow-y-auto px-3 py-3 space-y-4">
+            {navGroups.map((group) => {
+              const visibleItems = group.items.filter((item) => {
+                if (item.superAdminOnly && role !== 'SUPER_ADMIN') return false;
+                if (!item.superAdminOnly && item.module !== 'dashboard' && !hasPermission(item.module)) {
+                  return false;
+                }
+                return true;
+              });
+              if (visibleItems.length === 0) return null;
 
               return (
-                <Link
-                  key={item.path}
-                  to={item.path}
-                  onClick={() => setMobileMenuOpen(false)}
-                  className={`relative flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-medium transition-colors duration-150 ${
-                    active
-                      ? 'text-gold-300 font-semibold'
-                      : 'text-taupe-300 hover:bg-taupe-800/70 hover:text-ivory-50'
-                  }`}
-                >
-                  {active && (
-                    <motion.span
-                      layoutId="admin-sidebar-active"
-                      transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                      className="absolute inset-0 rounded-xl bg-gradient-to-r from-gold-500/20 to-gold-500/10 border-l-4 border-gold-400 pointer-events-none"
-                    />
-                  )}
-                  <Icon className={`relative z-10 w-4 h-4 ${active ? 'text-gold-400' : 'text-taupe-400'}`} />
-                  <span className="relative z-10 flex-1">{item.label}</span>
-                  {item.path === '/admin/notifications' && unreadNotifCount > 0 && (
-                    <span className="relative z-10 px-1.5 py-0.5 rounded-full bg-gold-500 text-taupe-950 text-[10px] font-bold leading-none">
-                      {unreadNotifCount > 99 ? '99+' : unreadNotifCount}
-                    </span>
-                  )}
-                </Link>
+                <div key={group.title} className="space-y-1">
+                  <p className="px-3 pb-1 text-[10px] uppercase tracking-widest font-semibold text-taupe-500">
+                    {group.title}
+                  </p>
+                  {visibleItems.map((item) => {
+                    const Icon = item.icon;
+                    const active = isActive(item.path);
+                    const badge = item.badgeCount ?? 0;
+
+                    return (
+                      <Link
+                        key={item.path}
+                        to={item.path}
+                        onClick={() => setMobileMenuOpen(false)}
+                        className={`relative flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-medium transition-colors duration-150 ${
+                          active
+                            ? 'text-gold-300 font-semibold'
+                            : 'text-taupe-300 hover:bg-taupe-800/70 hover:text-ivory-50'
+                        }`}
+                      >
+                        {active && (
+                          <motion.span
+                            layoutId="admin-sidebar-active"
+                            transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                            className="absolute inset-0 rounded-xl bg-gradient-to-r from-gold-500/20 to-gold-500/10 border-l-4 border-gold-400 pointer-events-none"
+                          />
+                        )}
+                        <Icon className={`relative z-10 w-4 h-4 ${active ? 'text-gold-400' : 'text-taupe-400'}`} />
+                        <span className="relative z-10 flex-1">{item.label}</span>
+                        {badge > 0 && (
+                          <span className="relative z-10 px-1.5 py-0.5 rounded-full bg-gold-500 text-taupe-950 text-[10px] font-bold leading-none">
+                            {badge > 99 ? '99+' : badge}
+                          </span>
+                        )}
+                      </Link>
+                    );
+                  })}
+                </div>
               );
             })}
           </nav>

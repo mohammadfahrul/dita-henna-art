@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   CalendarCheck,
@@ -52,12 +52,19 @@ export const BookingListPage: React.FC = () => {
 
   const { success, error: toastError } = useToast();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   useEffect(() => {
-    loadBookings();
+    const initialTab = searchParams.get('tab');
+    if (initialTab && ['ALL', 'PENDING', 'APPROVED', 'DP_VERIFICATION', 'CONFIRMED', 'COMPLETED', 'CANCELLED'].includes(initialTab)) {
+      setActiveTab(initialTab);
+      loadBookings(initialTab);
+    } else {
+      loadBookings();
+    }
   }, []);
 
-  const loadBookings = async () => {
+  const loadBookings = async (overrideTab?: string) => {
     setIsLoading(true);
     try {
       const [data, paymentData] = await Promise.all([
@@ -66,7 +73,7 @@ export const BookingListPage: React.FC = () => {
       ]);
       setBookings(data);
       setPayments(paymentData);
-      applyFilters(data, activeTab, searchQuery, dateFilter, paymentData);
+      applyFilters(data, overrideTab ?? activeTab, searchQuery, dateFilter, paymentData);
     } catch (err) {
       console.error('Error fetching bookings:', err);
     } finally {
@@ -148,6 +155,12 @@ export const BookingListPage: React.FC = () => {
 
   const handleTabChange = (tab: string) => {
     setActiveTab(tab);
+    if (tab === 'ALL') {
+      searchParams.delete('tab');
+      setSearchParams(searchParams, { replace: true });
+    } else {
+      setSearchParams({ tab }, { replace: true });
+    }
     applyFilters(bookings, tab, searchQuery, dateFilter);
   };
 
@@ -167,6 +180,8 @@ export const BookingListPage: React.FC = () => {
     setActiveTab('ALL');
     setSearchQuery('');
     setDateFilter('');
+    searchParams.delete('tab');
+    setSearchParams(searchParams, { replace: true });
     setFilteredBookings(bookings);
   };
 
@@ -460,7 +475,136 @@ export const BookingListPage: React.FC = () => {
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+            {/* Mobile Card View (< md) */}
+            <div className="md:hidden divide-y divide-champagne-100">
+              {filteredBookings.map((b) => {
+                const dpPayment = getLatestPaymentForBooking(b);
+                const receiptCode = dpPayment ? formatReceiptCode(dpPayment) : null;
+                const waCustomerLink = createWhatsAppLink(
+                  b.customer_whatsapp,
+                  `Halo Kak ${b.customer_name}, terima kasih telah mengajukan booking di Dita Henna Art (Kode: ${b.booking_code}). Kami ingin mengonfirmasi detail acara Anda.`
+                );
+
+                return (
+                  <div key={`m-${b.booking_code}`} className="p-4 space-y-3 bg-white">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <Link
+                          to={`/admin/bookings/${b.booking_code}`}
+                          className="font-mono text-xs font-bold text-taupe-900 hover:text-gold-700 inline-flex items-center gap-1"
+                        >
+                          <span>{b.booking_code}</span>
+                          <ChevronRight className="w-3.5 h-3.5 text-taupe-400" />
+                        </Link>
+                        <p className="text-[10px] text-taupe-400">
+                          Diajukan: {formatIndonesianDate(b.created_at?.split('T')[0] || '')}
+                        </p>
+                      </div>
+                      <div className="shrink-0">{getStatusBadge(b.status)}</div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2 text-xs bg-champagne-50/70 p-3 rounded-xl border border-champagne-200/80">
+                      <div className="min-w-0">
+                        <span className="text-[10px] text-taupe-400 block">Pelanggan</span>
+                        <p className="font-semibold text-taupe-900 truncate">{b.customer_name}</p>
+                        <a
+                          href={waCustomerLink}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-[11px] text-emerald-600 font-mono inline-flex items-center gap-1 mt-0.5"
+                        >
+                          <MessageCircle className="w-3 h-3" />
+                          <span>{b.customer_whatsapp}</span>
+                        </a>
+                      </div>
+                      <div className="min-w-0">
+                        <span className="text-[10px] text-taupe-400 block">Acara</span>
+                        <p className="font-semibold text-taupe-900 truncate">
+                          {formatIndonesianDate(b.event_date)}
+                        </p>
+                        <p className="text-[10px] text-taupe-500 truncate">
+                          {b.event_time} WITA • {b.event_city}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <div>
+                        <span className="text-[10px] text-taupe-400 block">
+                          {b.package_name_snapshot || 'Paket Henna'}
+                        </span>
+                        <span className="font-bold text-gold-700">{formatRupiah(b.total_amount)}</span>
+                        <span className="text-[10px] text-taupe-500 block">
+                          DP 50%: {formatRupiah(b.deposit_amount)}
+                        </span>
+                      </div>
+
+                      <div className="text-right">
+                        {dpPayment && receiptCode ? (
+                          <div className="space-y-1">
+                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-champagne-100 border border-champagne-300 font-mono text-[10px] font-semibold text-taupe-800">
+                              <Receipt className="w-2.5 h-2.5 text-gold-700" />
+                              <span>{receiptCode}</span>
+                            </span>
+                            {dpPayment.proof_file_url && (
+                              <div>
+                                <button
+                                  type="button"
+                                  onClick={() => openReceiptModal(b, dpPayment)}
+                                  className="inline-flex items-center gap-1 text-[11px] text-gold-700 font-semibold underline"
+                                >
+                                  <Eye className="w-3 h-3" />
+                                  <span>Lihat Resi</span>
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="text-[10px] text-taupe-400">Belum ada resi DP</span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                      <Link
+                        to={`/admin/bookings/${b.booking_code}`}
+                        className="flex-1 text-center py-2 px-3 rounded-xl bg-champagne-100 hover:bg-champagne-200 text-taupe-800 text-xs font-medium transition-colors"
+                      >
+                        Detail Booking
+                      </Link>
+                      {(b.status === 'SUBMITTED' || b.status === 'UNDER_REVIEW') && (
+                        <>
+                          <button
+                            onClick={() => openActionModal(b, 'APPROVED')}
+                            className="py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium transition-colors"
+                          >
+                            Terima
+                          </button>
+                          <button
+                            onClick={() => openActionModal(b, 'REJECTED')}
+                            className="py-2 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-medium border border-rose-200 transition-colors"
+                          >
+                            Tolak
+                          </button>
+                        </>
+                      )}
+                      {b.status === 'APPROVED' && (
+                        <Link
+                          to={`/admin/bookings/${b.booking_code}`}
+                          className="py-2 px-3 rounded-xl bg-gold-500 hover:bg-gold-600 text-taupe-950 text-xs font-semibold transition-colors"
+                        >
+                          Verifikasi DP
+                        </Link>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Desktop Table View (>= md) */}
+            <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="bg-champagne-50/70 text-taupe-600 uppercase tracking-wider text-[10px] font-semibold border-b border-champagne-200">
                 <tr>
@@ -645,7 +789,8 @@ export const BookingListPage: React.FC = () => {
                 })}
               </tbody>
             </table>
-          </div>
+            </div>
+          </>
         )}
       </div>
 
