@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { motion } from 'motion/react';
+import { motion, AnimatePresence } from 'motion/react';
 import {
   CalendarCheck,
   Search,
@@ -16,14 +16,19 @@ import {
   Sparkles,
   ArrowUpDown,
   Download,
+  Receipt,
+  ZoomIn,
 } from 'lucide-react';
 import { bookingService } from '@/services/bookingService';
-import { Booking, BookingStatus } from '@/types/database.types';
+import { paymentService } from '@/services/paymentService';
+import { supabase, isSupabaseConfigured } from '@/services/supabase';
+import { Booking, BookingStatus, Payment } from '@/types/database.types';
 import { formatRupiah, formatIndonesianDate, createWhatsAppLink } from '@/utils/formatters';
 import { useToast } from '@/context/ToastContext';
 
 export const BookingListPage: React.FC = () => {
   const [bookings, setBookings] = useState<Booking[]>([]);
+  const [payments, setPayments] = useState<Payment[]>([]);
   const [filteredBookings, setFilteredBookings] = useState<Booking[]>([]);
   const [activeTab, setActiveTab] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
@@ -37,6 +42,14 @@ export const BookingListPage: React.FC = () => {
   const [adminNotes, setAdminNotes] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  // Quick Receipt Preview Modal State
+  const [receiptModalOpen, setReceiptModalOpen] = useState(false);
+  const [selectedReceiptBooking, setSelectedReceiptBooking] = useState<Booking | null>(null);
+  const [selectedReceiptPayment, setSelectedReceiptPayment] = useState<Payment | null>(null);
+  const [resolvedProofImgUrl, setResolvedProofImgUrl] = useState<string | null>(null);
+  const [proofZoomOpen, setProofZoomOpen] = useState(false);
+  const [isVerifyingReceipt, setIsVerifyingReceipt] = useState(false);
+
   const { success, error: toastError } = useToast();
   const navigate = useNavigate();
 
@@ -47,9 +60,13 @@ export const BookingListPage: React.FC = () => {
   const loadBookings = async () => {
     setIsLoading(true);
     try {
-      const data = await bookingService.getBookings();
+      const [data, paymentData] = await Promise.all([
+        bookingService.getBookings(),
+        paymentService.getPayments().catch(() => [] as Payment[]),
+      ]);
       setBookings(data);
-      applyFilters(data, activeTab, searchQuery, dateFilter);
+      setPayments(paymentData);
+      applyFilters(data, activeTab, searchQuery, dateFilter, paymentData);
     } catch (err) {
       console.error('Error fetching bookings:', err);
     } finally {
@@ -57,11 +74,33 @@ export const BookingListPage: React.FC = () => {
     }
   };
 
+  const getLatestPaymentForBooking = (
+    booking: Booking,
+    paymentSource: Payment[] = payments
+  ): Payment | undefined => {
+    const matches = paymentSource.filter((p) => {
+      const pCode = (p as any).bookings?.booking_code || (p as any).booking_code;
+      return (
+        (booking.id && p.booking_id === booking.id) ||
+        (pCode && pCode.toUpperCase() === booking.booking_code.toUpperCase())
+      );
+    });
+    if (matches.length === 0) return undefined;
+    return [...matches].sort(
+      (a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime()
+    )[0];
+  };
+
+  const formatReceiptCode = (payment: Payment): string => {
+    return `RESI-${payment.id.replace(/[^a-zA-Z0-9]/g, '').slice(0, 8).toUpperCase()}`;
+  };
+
   const applyFilters = (
     data: Booking[],
     tab: string,
     query: string,
-    date: string
+    date: string,
+    paymentSource: Payment[] = payments
   ) => {
     let result = [...data];
 
@@ -84,15 +123,19 @@ export const BookingListPage: React.FC = () => {
       );
     }
 
-    // Search Query (Code, Name, WhatsApp)
+    // Search Query (Code, Name, WhatsApp, Receipt Code)
     if (query.trim()) {
       const q = query.toLowerCase();
-      result = result.filter(
-        (b) =>
+      result = result.filter((b) => {
+        const dpPayment = getLatestPaymentForBooking(b, paymentSource);
+        const receiptCode = dpPayment ? formatReceiptCode(dpPayment).toLowerCase() : '';
+        return (
           b.booking_code.toLowerCase().includes(q) ||
           b.customer_name.toLowerCase().includes(q) ||
-          b.customer_whatsapp.includes(q)
-      );
+          b.customer_whatsapp.includes(q) ||
+          receiptCode.includes(q)
+        );
+      });
     }
 
     // Date Filter
@@ -161,6 +204,65 @@ export const BookingListPage: React.FC = () => {
       toastError('Terjadi kesalahan saat memproses status.');
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const openReceiptModal = (booking: Booking, payment: Payment) => {
+    setSelectedReceiptBooking(booking);
+    setSelectedReceiptPayment(payment);
+    setResolvedProofImgUrl(payment.proof_file_url || null);
+    setProofZoomOpen(false);
+    setReceiptModalOpen(true);
+
+    if (
+      isSupabaseConfigured &&
+      payment.proof_file_url &&
+      payment.proof_file_url.includes('/payment-proofs/')
+    ) {
+      const marker = '/payment-proofs/';
+      const idx = payment.proof_file_url.indexOf(marker);
+      if (idx !== -1) {
+        const storagePath = decodeURIComponent(
+          payment.proof_file_url.slice(idx + marker.length).split('?')[0]
+        );
+        supabase.storage
+          .from('payment-proofs')
+          .createSignedUrl(storagePath, 3600)
+          .then(({ data }) => {
+            if (data?.signedUrl) setResolvedProofImgUrl(data.signedUrl);
+          })
+          .catch(() => {});
+      }
+    }
+  };
+
+  const handleQuickVerifyReceipt = async () => {
+    if (!selectedReceiptPayment || !selectedReceiptBooking) return;
+    setIsVerifyingReceipt(true);
+    try {
+      const ok = await paymentService.verifyPayment(
+        selectedReceiptPayment.id,
+        'VERIFIED',
+        'Pembayaran DP 50% telah diverifikasi melalui Daftar Booking.'
+      );
+      if (ok) {
+        await bookingService.updateStatus(
+          selectedReceiptBooking.booking_code,
+          'CONFIRMED',
+          'Pembayaran DP 50% telah diverifikasi. Jadwal resmi dikunci!'
+        );
+        success(
+          `Resi ${formatReceiptCode(selectedReceiptPayment)} terverifikasi & jadwal ${selectedReceiptBooking.booking_code} dikunci.`
+        );
+        setReceiptModalOpen(false);
+        loadBookings();
+      } else {
+        toastError('Gagal memverifikasi bukti resi.');
+      }
+    } catch {
+      toastError('Terjadi kesalahan saat memverifikasi resi.');
+    } finally {
+      setIsVerifyingReceipt(false);
     }
   };
 
@@ -314,7 +416,7 @@ export const BookingListPage: React.FC = () => {
           <Search className="w-4 h-4 text-taupe-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
-            placeholder="Cari kode booking (e.g. DHA-...), nama pelanggan, atau nomor WA..."
+            placeholder="Cari kode booking (e.g. DHA-...), kode resi, nama pelanggan, atau nomor WA..."
             value={searchQuery}
             onChange={handleSearchChange}
             className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-champagne-300 focus:border-gold-500 focus:outline-none text-xs text-taupe-900 placeholder-taupe-400"
@@ -448,9 +550,50 @@ export const BookingListPage: React.FC = () => {
                         <span className="font-semibold text-taupe-900 block">
                           {formatRupiah(b.deposit_amount)}
                         </span>
-                        <span className="text-[10px] text-taupe-400">
-                          (50% harga paket)
-                        </span>
+                        {(() => {
+                          const dpPayment = getLatestPaymentForBooking(b);
+                          if (!dpPayment) {
+                            return (
+                              <span className="text-[10px] text-taupe-400 block mt-0.5">
+                                Belum ada resi DP
+                              </span>
+                            );
+                          }
+                          const receiptCode = formatReceiptCode(dpPayment);
+                          return (
+                            <div className="mt-1 space-y-1">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-champagne-100 border border-champagne-300 font-mono text-[10px] font-semibold text-taupe-800">
+                                  <Receipt className="w-2.5 h-2.5 text-gold-700" />
+                                  <span>{receiptCode}</span>
+                                </span>
+                                {dpPayment.status === 'VERIFIED' ? (
+                                  <span className="text-[10px] font-medium text-emerald-700">
+                                    • Terverifikasi
+                                  </span>
+                                ) : dpPayment.status === 'PENDING' ? (
+                                  <span className="text-[10px] font-medium text-amber-700">
+                                    • Perlu Cek
+                                  </span>
+                                ) : (
+                                  <span className="text-[10px] font-medium text-rose-700">
+                                    • Ditolak
+                                  </span>
+                                )}
+                              </div>
+                              {dpPayment.proof_file_url && (
+                                <button
+                                  type="button"
+                                  onClick={() => openReceiptModal(b, dpPayment)}
+                                  className="inline-flex items-center gap-1 text-[11px] text-gold-700 hover:text-gold-900 font-medium underline"
+                                >
+                                  <Eye className="w-3 h-3" />
+                                  <span>Lihat Resi</span>
+                                </button>
+                              )}
+                            </div>
+                          );
+                        })()}
                       </td>
 
                       <td className="py-3.5 px-4">
@@ -579,6 +722,163 @@ export const BookingListPage: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* Quick Receipt Preview Modal */}
+      <AnimatePresence>
+        {receiptModalOpen && selectedReceiptPayment && selectedReceiptBooking && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            onClick={() => setReceiptModalOpen(false)}
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-taupe-950/70 backdrop-blur-sm"
+          >
+            <motion.div
+              data-lenis-prevent
+              initial={{ opacity: 0, scale: 0.95, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 8 }}
+              transition={{ type: 'spring', stiffness: 360, damping: 28 }}
+              onClick={(e) => e.stopPropagation()}
+              className="bg-white rounded-3xl max-w-lg w-full p-6 space-y-4 border border-champagne-300 shadow-2xl max-h-[90vh] overflow-y-auto"
+            >
+              <div className="flex items-start justify-between border-b border-champagne-200 pb-3">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="badge-gold text-[10px]">Bukti Resi DP</span>
+                    <span className="font-mono text-[11px] font-semibold text-taupe-700 bg-champagne-100 px-2 py-0.5 rounded">
+                      {formatReceiptCode(selectedReceiptPayment)}
+                    </span>
+                  </div>
+                  <h3 className="font-serif text-lg font-medium text-taupe-900 mt-1">
+                    {selectedReceiptBooking.booking_code} — {selectedReceiptBooking.customer_name}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setReceiptModalOpen(false)}
+                  className="text-taupe-400 hover:text-taupe-800 p-1"
+                >
+                  ✕
+                </button>
+              </div>
+
+              {resolvedProofImgUrl ? (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] uppercase font-semibold text-taupe-400">
+                      Foto Bukti Resi Transfer:
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setProofZoomOpen(true)}
+                      className="text-[11px] font-semibold text-gold-700 hover:text-gold-800 inline-flex items-center gap-1"
+                    >
+                      <ZoomIn className="w-3.5 h-3.5" />
+                      <span>Perbesar Penuh</span>
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setProofZoomOpen(true)}
+                    className="group relative w-full rounded-2xl overflow-hidden border border-champagne-300 bg-taupe-950/5 p-2 hover:border-gold-400 transition-colors cursor-zoom-in"
+                  >
+                    <img
+                      src={resolvedProofImgUrl}
+                      alt="Bukti Resi Transfer"
+                      className="max-h-72 w-full object-contain mx-auto rounded-xl"
+                    />
+                    <span className="absolute bottom-3 right-3 px-2.5 py-1 rounded-full bg-taupe-900/80 text-white text-[10px] font-medium opacity-0 group-hover:opacity-100 transition-opacity inline-flex items-center gap-1">
+                      <ZoomIn className="w-3 h-3" />
+                      <span>Zoom Resi</span>
+                    </span>
+                  </button>
+                </div>
+              ) : (
+                <p className="text-xs text-taupe-400 italic">Tidak ada foto bukti transfer.</p>
+              )}
+
+              <div className="grid grid-cols-2 gap-3 text-xs bg-champagne-50 p-3.5 rounded-2xl border border-champagne-200">
+                <div>
+                  <span className="text-taupe-400 block text-[10px]">Nominal Transfer</span>
+                  <p className="font-mono font-bold text-sm text-gold-700">
+                    {formatRupiah(selectedReceiptPayment.amount)}
+                  </p>
+                </div>
+                <div>
+                  <span className="text-taupe-400 block text-[10px]">Status Resi</span>
+                  <p className="font-semibold text-taupe-900">
+                    {selectedReceiptPayment.status === 'VERIFIED'
+                      ? 'Terverifikasi'
+                      : selectedReceiptPayment.status === 'PENDING'
+                      ? 'Menunggu Verifikasi'
+                      : 'Ditolak'}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-champagne-100">
+                <Link
+                  to={`/admin/bookings/${selectedReceiptBooking.booking_code}`}
+                  className="text-xs text-taupe-600 hover:text-taupe-900 underline"
+                >
+                  Buka Detail Lengkap Booking
+                </Link>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setReceiptModalOpen(false)}
+                    className="px-4 py-2 text-xs text-taupe-600 hover:bg-champagne-100 rounded-xl transition-colors"
+                  >
+                    Tutup
+                  </button>
+                  {selectedReceiptPayment.status === 'PENDING' && (
+                    <button
+                      type="button"
+                      disabled={isVerifyingReceipt}
+                      onClick={handleQuickVerifyReceipt}
+                      className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium transition-colors disabled:opacity-50 inline-flex items-center gap-1.5"
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      <span>{isVerifyingReceipt ? 'Memproses...' : 'Verifikasi & Kunci Jadwal'}</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Fullscreen Zoom Modal for Proof Image */}
+      <AnimatePresence>
+        {proofZoomOpen && resolvedProofImgUrl && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setProofZoomOpen(false)}
+            className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/90 backdrop-blur-sm cursor-zoom-out"
+          >
+            <button
+              type="button"
+              onClick={() => setProofZoomOpen(false)}
+              className="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center text-lg"
+              aria-label="Tutup zoom resi"
+            >
+              ✕
+            </button>
+            <img
+              src={resolvedProofImgUrl}
+              alt="Bukti Transfer Penuh"
+              onClick={(e) => e.stopPropagation()}
+              className="max-w-full max-h-[92vh] object-contain rounded-xl shadow-2xl cursor-default"
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };
