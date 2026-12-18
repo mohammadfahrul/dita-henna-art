@@ -433,16 +433,26 @@ export const bookingService = {
 
     if (isSupabaseConfigured) {
       try {
-        await supabase
+        const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+          (bookingIdOrCode || '').trim()
+        );
+        const filterCol = isUuid ? 'id' : 'booking_code';
+        const { error: updErr } = await supabase
           .from('bookings')
           .update({
             status: newStatus,
             admin_notes: adminNotes,
             updated_at: new Date().toISOString(),
           })
-          .or(`id.eq.${bookingIdOrCode},booking_code.eq.${bookingIdOrCode}`);
+          .eq(filterCol, bookingIdOrCode);
+
+        if (updErr) {
+          console.error('Supabase updateStatus error:', updErr.message);
+          return false;
+        }
       } catch (err) {
         console.warn('Supabase updateStatus warning:', err);
+        return false;
       }
     }
 
@@ -761,10 +771,17 @@ export const bookingService = {
         if (approved && newDate) payload.event_date = newDate;
         if (approved && newTime) payload.event_time = newTime;
 
-        await supabase
+        const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+          (bookingIdOrCode || '').trim()
+        );
+        const { error: resErr } = await supabase
           .from('bookings')
           .update(payload)
-          .or(`id.eq.${bookingIdOrCode},booking_code.eq.${bookingIdOrCode}`);
+          .eq(isUuid ? 'id' : 'booking_code', bookingIdOrCode);
+        if (resErr) {
+          console.error('Supabase resolveReschedule error:', resErr.message);
+          return false;
+        }
       } catch (err) {
         console.warn('Supabase resolveReschedule warning:', err);
       }
@@ -808,10 +825,13 @@ export const bookingService = {
 
     if (isSupabaseConfigured) {
       try {
+        const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+          (bookingIdOrCode || '').trim()
+        );
         const { data: existing } = await supabase
           .from('bookings')
           .select('id, package_price_snapshot, addons_total, deposit_amount')
-          .or(`id.eq.${bookingIdOrCode},booking_code.eq.${bookingIdOrCode}`)
+          .eq(isUuid ? 'id' : 'booking_code', bookingIdOrCode)
           .maybeSingle();
 
         if (existing) {

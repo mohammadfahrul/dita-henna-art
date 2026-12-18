@@ -58,6 +58,19 @@ export const BookingStatusLookupPage: React.FC = () => {
     }
   }, [searchParams]);
 
+  // Auto-refresh booking status when client returns to the tab
+  useEffect(() => {
+    const code = booking?.booking_code;
+    if (!code) return;
+    const onFocus = () => {
+      bookingService.getBookingByCode(code).then((fresh) => {
+        if (fresh) setBooking(fresh);
+      }).catch(() => {});
+    };
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, [booking?.booking_code]);
+
   const rememberRecentBooking = (found: any) => {
     if (!found?.booking_code) return;
     try {
