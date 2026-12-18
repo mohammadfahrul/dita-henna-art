@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Outlet, Link, useLocation, useNavigate, Navigate } from 'react-router-dom';
-import { motion } from 'motion/react';
+import { motion, AnimatePresence } from 'motion/react';
 import Lenis from 'lenis';
 import 'lenis/dist/lenis.css';
 import gsap from 'gsap';
@@ -454,46 +454,66 @@ export const AdminLayout: React.FC = () => {
               )}
             </div>
 
-            {quickSearchQuery.trim() && (
-              <div
-                style={{ backgroundColor: '#1E1916' }}
-                className="mt-2 border border-gold-500/40 rounded-xl shadow-soft-lg overflow-hidden max-h-56 overflow-y-auto"
-              >
-                <div className="px-3 py-1.5 border-b border-taupe-800 flex items-center justify-between">
-                  <span className="text-[10px] uppercase tracking-wider font-semibold text-gold-300">
-                    Hasil Pencarian ({quickSearchResults.length})
-                  </span>
-                </div>
-                {quickSearchResults.length === 0 ? (
-                  <p className="px-3 py-2.5 text-[11px] text-taupe-300 italic">
-                    Tidak ada booking cocok.
-                  </p>
-                ) : (
-                  quickSearchResults.map((b) => (
-                    <button
-                      key={b.booking_code}
-                      type="button"
-                      onClick={() => {
-                        setQuickSearchQuery('');
-                        setMobileMenuOpen(false);
-                        navigate(`/admin/bookings/${b.booking_code}`);
-                      }}
-                      className="w-full text-left px-3 py-2 hover:bg-taupe-800 border-b border-taupe-800/80 last:border-b-0 transition-colors"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono text-[11px] font-semibold text-gold-300">
-                          {b.booking_code}
-                        </span>
-                        <span className="text-[10px] text-taupe-300 truncate">
-                          {b.event_date}
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-ivory-50 truncate">{b.customer_name}</p>
-                    </button>
-                  ))
-                )}
-              </div>
-            )}
+            <AnimatePresence initial={false}>
+              {quickSearchQuery.trim() && (
+                <motion.div
+                  key="quick-search-results"
+                  initial={{ opacity: 0, height: 0, y: -6 }}
+                  animate={{ opacity: 1, height: 'auto', y: 0 }}
+                  exit={{ opacity: 0, height: 0, y: -6 }}
+                  transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                  style={{ backgroundColor: '#1E1916' }}
+                  className="mt-2 border border-gold-500/40 rounded-xl shadow-soft-lg overflow-hidden"
+                >
+                  <div className="max-h-56 overflow-y-auto">
+                    <div className="px-3 py-1.5 border-b border-taupe-800 flex items-center justify-between">
+                      <span className="text-[10px] uppercase tracking-wider font-semibold text-gold-300">
+                        Hasil Pencarian ({quickSearchResults.length})
+                      </span>
+                    </div>
+                    {quickSearchResults.length === 0 ? (
+                      <motion.p
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        className="px-3 py-2.5 text-[11px] text-taupe-300 italic"
+                      >
+                        Tidak ada booking cocok.
+                      </motion.p>
+                    ) : (
+                      quickSearchResults.map((b, idx) => (
+                        <motion.button
+                          key={b.booking_code}
+                          type="button"
+                          initial={{ opacity: 0, x: -6 }}
+                          animate={{ opacity: 1, x: 0 }}
+                          transition={{
+                            duration: 0.18,
+                            delay: Math.min(idx * 0.035, 0.18),
+                            ease: 'easeOut',
+                          }}
+                          onClick={() => {
+                            setQuickSearchQuery('');
+                            setMobileMenuOpen(false);
+                            navigate(`/admin/bookings/${b.booking_code}`);
+                          }}
+                          className="w-full text-left px-3 py-2 hover:bg-taupe-800 border-b border-taupe-800/80 last:border-b-0 transition-colors"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-mono text-[11px] font-semibold text-gold-300">
+                              {b.booking_code}
+                            </span>
+                            <span className="text-[10px] text-taupe-300 truncate">
+                              {b.event_date}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-ivory-50 truncate">{b.customer_name}</p>
+                        </motion.button>
+                      ))
+                    )}
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
 
           {/* Navigation Links */}
