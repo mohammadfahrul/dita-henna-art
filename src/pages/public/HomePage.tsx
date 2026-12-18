@@ -477,7 +477,7 @@ export const HomePage: React.FC = () => {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {(showAllReviews ? reviews : reviews.slice(0, 6)).map((rev, idx) => (
+          {(showAllReviews ? reviews : reviews.slice(0, 5)).map((rev, idx) => (
             <MotionCard
               key={rev.id}
               index={idx}
@@ -523,7 +523,7 @@ export const HomePage: React.FC = () => {
           ))}
         </div>
 
-        {reviews.length > 6 && (
+        {reviews.length > 5 && (
           <div className="text-center">
             <button
               type="button"
