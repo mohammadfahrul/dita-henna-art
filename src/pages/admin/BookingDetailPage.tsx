@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
+import { LuxuryLoader } from '@/components/common/LuxuryLoader';
 import {
   ArrowLeft,
   CalendarCheck,
@@ -200,14 +201,7 @@ export const BookingDetailPage: React.FC = () => {
   };
 
   if (isLoading) {
-    return (
-      <div className="py-24 text-center space-y-3">
-        <div className="w-10 h-10 border-2 border-gold-400 border-t-transparent rounded-full animate-spin mx-auto" />
-        <p className="text-xs text-taupe-500 font-serif tracking-wider uppercase">
-          Memuat Rincian Booking...
-        </p>
-      </div>
-    );
+    return <LuxuryLoader label="Memuat rincian booking..." className="py-24" />;
   }
 
   if (!booking) {

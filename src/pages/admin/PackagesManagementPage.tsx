@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import { LuxuryLoader } from '@/components/common/LuxuryLoader';
 import {
   Package as PackageIcon,
   Plus,
@@ -197,10 +198,7 @@ export const PackagesManagementPage: React.FC = () => {
 
       {/* Package Cards Grid */}
       {isLoading ? (
-        <div className="py-24 text-center text-taupe-400 space-y-3">
-          <div className="w-8 h-8 border-2 border-gold-400 border-t-transparent rounded-full animate-spin mx-auto" />
-          <p className="text-xs">Memuat paket henna...</p>
-        </div>
+        <LuxuryLoader label="Memuat paket henna..." className="py-24" />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
           {packages.map((pkg) => (

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import { LuxuryLoader } from '@/components/common/LuxuryLoader';
 import {
   Settings,
   User,
@@ -240,12 +241,7 @@ export const SystemSettingsPage: React.FC = () => {
   ];
 
   if (isLoading) {
-    return (
-      <div className="py-24 text-center text-taupe-400 space-y-3">
-        <div className="w-8 h-8 border-2 border-gold-400 border-t-transparent rounded-full animate-spin mx-auto" />
-        <p className="text-xs font-serif uppercase tracking-wider">Memuat Pusat Pengaturan Super Admin...</p>
-      </div>
-    );
+    return <LuxuryLoader label="Memuat pusat pengaturan studio..." className="py-24" />;
   }
 
   return (

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { LuxuryLoader } from '@/components/common/LuxuryLoader';
 import {
   Layers,
   Plus,
@@ -141,10 +142,7 @@ export const ServicesManagementPage: React.FC = () => {
       {/* Services Table */}
       <div className="bg-white rounded-3xl border border-champagne-300 shadow-soft overflow-hidden">
         {isLoading ? (
-          <div className="py-20 text-center text-taupe-400 space-y-3">
-            <div className="w-8 h-8 border-2 border-gold-400 border-t-transparent rounded-full animate-spin mx-auto" />
-            <p className="text-xs">Memuat layanan tambahan...</p>
-          </div>
+          <LuxuryLoader label="Memuat layanan tambahan..." />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import { LuxuryLoader } from '@/components/common/LuxuryLoader';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   CreditCard,
@@ -284,10 +285,7 @@ export const PaymentListPage: React.FC = () => {
       {/* Payments Table */}
       <div className="bg-white rounded-2xl border border-champagne-200 shadow-soft overflow-hidden">
         {isLoading ? (
-          <div className="py-20 text-center text-taupe-400 space-y-3">
-            <div className="w-8 h-8 border-2 border-gold-400 border-t-transparent rounded-full animate-spin mx-auto" />
-            <p className="text-xs">Memuat data pembayaran...</p>
-          </div>
+          <LuxuryLoader label="Memuat data pembayaran..." />
         ) : filteredPayments.length === 0 ? (
           <div className="py-20 text-center space-y-3">
             <CreditCard className="w-10 h-10 text-taupe-300 mx-auto" />

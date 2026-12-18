@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { LuxuryLoader } from '@/components/common/LuxuryLoader';
 import { Star, Eye, EyeOff, Trash2, Sparkles, Search, CheckCircle2 } from 'lucide-react';
 import { reviewService, ClientReview } from '@/services/reviewService';
 import { formatIndonesianDate } from '@/utils/formatters';
@@ -158,9 +159,8 @@ export const ReviewsManagementPage: React.FC = () => {
       {/* Reviews List */}
       <div className="space-y-3">
         {isLoading ? (
-          <div className="py-20 text-center text-taupe-400 space-y-3 bg-white rounded-3xl border border-champagne-200">
-            <div className="w-8 h-8 border-2 border-gold-400 border-t-transparent rounded-full animate-spin mx-auto" />
-            <p className="text-xs">Memuat ulasan klien...</p>
+          <div className="bg-white rounded-3xl border border-champagne-200">
+            <LuxuryLoader label="Memuat ulasan klien..." />
           </div>
         ) : filtered.length === 0 ? (
           <div className="py-20 text-center space-y-3 bg-white rounded-3xl border border-champagne-200">

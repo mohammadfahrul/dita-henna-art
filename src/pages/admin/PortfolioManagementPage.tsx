@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { LuxuryLoader } from '@/components/common/LuxuryLoader';
 import {
   Image as ImageIcon,
   Plus,
@@ -353,10 +354,7 @@ export const PortfolioManagementPage: React.FC = () => {
 
       {/* Portfolio Grid */}
       {isLoading ? (
-        <div className="py-24 text-center text-taupe-400 space-y-3">
-          <div className="w-8 h-8 border-2 border-gold-400 border-t-transparent rounded-full animate-spin mx-auto" />
-          <p className="text-xs">Memuat galeri portofolio...</p>
-        </div>
+        <LuxuryLoader label="Memuat galeri portofolio..." className="py-24" />
       ) : filteredItems.length === 0 ? (
         <div className="py-20 text-center space-y-3">
           <ImageIcon className="w-10 h-10 text-taupe-300 mx-auto" />

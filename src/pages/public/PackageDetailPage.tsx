@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, Link, Navigate } from 'react-router-dom';
-import { CheckCircle2, Calendar, ArrowLeft, MessageCircle, AlertCircle, Loader2 } from 'lucide-react';
+import { CheckCircle2, Calendar, ArrowLeft, MessageCircle, AlertCircle } from 'lucide-react';
+import { LuxuryLoader } from '@/components/common/LuxuryLoader';
 import { packageService } from '@/services/packageService';
 import { settingsService, DEFAULT_SETTINGS, SystemSettings } from '@/services/settingsService';
 import { Package } from '@/types/database.types';
@@ -45,9 +46,8 @@ export const PackageDetailPage: React.FC = () => {
 
   if (isLoading || !pkg) {
     return (
-      <div className="min-h-[50vh] flex flex-col items-center justify-center gap-3">
-        <Loader2 className="w-8 h-8 text-gold-500 animate-spin" />
-        <span className="text-xs text-taupe-500 tracking-wider">Memuat detail paket...</span>
+      <div className="min-h-[50vh] flex items-center justify-center">
+        <LuxuryLoader label="Memuat detail paket..." />
       </div>
     );
   }

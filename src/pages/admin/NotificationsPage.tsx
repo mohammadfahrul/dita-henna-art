@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import { LuxuryLoader } from '@/components/common/LuxuryLoader';
 import {
   Bell,
   CheckCheck,
@@ -294,9 +295,8 @@ export const NotificationsPage: React.FC = () => {
       {/* Notifications List */}
       <div className="space-y-3">
         {isLoading ? (
-          <div className="py-20 text-center text-taupe-400 space-y-3 bg-white rounded-3xl border border-champagne-200">
-            <div className="w-8 h-8 border-2 border-gold-400 border-t-transparent rounded-full animate-spin mx-auto" />
-            <p className="text-xs">Memuat notifikasi...</p>
+          <div className="bg-white rounded-3xl border border-champagne-200">
+            <LuxuryLoader label="Memuat notifikasi..." />
           </div>
         ) : filtered.length === 0 ? (
           <div className="py-20 text-center space-y-3 bg-white rounded-3xl border border-champagne-200">

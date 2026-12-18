@@ -2,6 +2,7 @@ import React from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from '@/context/AuthContext';
 import { ToastProvider } from '@/context/ToastContext';
+import { SplashScreen } from '@/components/common/SplashScreen';
 
 // Layouts
 import { PublicLayout } from '@/layouts/PublicLayout';
@@ -42,6 +43,7 @@ export function App() {
   return (
     <AuthProvider>
       <ToastProvider>
+        <SplashScreen />
         <BrowserRouter>
           <Routes>
             {/* Public Website Routes */}

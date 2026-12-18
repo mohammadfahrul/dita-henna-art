@@ -33,6 +33,7 @@ import {
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
 import { ImagePreviewModal } from '@/components/admin/ImagePreviewModal';
+import { LuxuryLoader } from '@/components/common/LuxuryLoader';
 import { getImageFrameStyle } from '@/utils/formatters';
 import { settingsService, DEFAULT_SETTINGS, SystemSettings } from '@/services/settingsService';
 import { notificationService } from '@/services/adminOpsService';
@@ -257,14 +258,7 @@ export const AdminLayout: React.FC = () => {
   }, [isAuthenticated, navigate, notifyBooking]);
 
   if (isLoading) {
-    return (
-      <div className="min-h-screen bg-taupe-900 flex items-center justify-center text-ivory-100">
-        <div className="flex flex-col items-center gap-3">
-          <div className="w-10 h-10 border-2 border-gold-400 border-t-transparent rounded-full animate-spin" />
-          <p className="text-sm tracking-widest text-gold-300 font-serif">MEMUAT SISTEM ADMIN...</p>
-        </div>
-      </div>
-    );
+    return <LuxuryLoader variant="fullscreen" label="Memuat sistem studio..." />;
   }
 
   if (!isAuthenticated) {
