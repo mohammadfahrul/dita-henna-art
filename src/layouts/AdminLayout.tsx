@@ -431,21 +431,22 @@ export const AdminLayout: React.FC = () => {
           </div>
 
           {/* Quick Global Search */}
-          <div className="px-3 pt-3 pb-1 relative">
+          <div className="px-3 pt-3 pb-1">
             <div className="relative">
-              <Search className="w-3.5 h-3.5 text-taupe-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search className="w-3.5 h-3.5 text-gold-300/80 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 value={quickSearchQuery}
                 onChange={(e) => setQuickSearchQuery(e.target.value)}
                 placeholder="Cari nama, DHA-, RESI-..."
-                className="w-full pl-8 pr-7 py-2 rounded-xl bg-taupe-950/70 border border-taupe-800 focus:border-gold-500/60 focus:outline-none text-[11px] text-ivory-100 placeholder-taupe-500"
+                style={{ backgroundColor: '#231D1A', color: '#FAF8F5' }}
+                className="w-full pl-8 pr-7 py-2 rounded-xl border border-taupe-700 focus:border-gold-400 focus:outline-none text-[11px] placeholder:text-taupe-400"
               />
               {quickSearchQuery && (
                 <button
                   type="button"
                   onClick={() => setQuickSearchQuery('')}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-taupe-400 hover:text-ivory-100 text-xs"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-taupe-300 hover:text-ivory-50 text-xs"
                   aria-label="Bersihkan pencarian"
                 >
                   ✕
@@ -454,9 +455,17 @@ export const AdminLayout: React.FC = () => {
             </div>
 
             {quickSearchQuery.trim() && (
-              <div className="absolute left-3 right-3 top-full mt-1 bg-taupe-950 border border-taupe-700 rounded-xl shadow-2xl z-50 overflow-hidden max-h-64 overflow-y-auto">
+              <div
+                style={{ backgroundColor: '#1E1916' }}
+                className="mt-2 border border-gold-500/40 rounded-xl shadow-soft-lg overflow-hidden max-h-56 overflow-y-auto"
+              >
+                <div className="px-3 py-1.5 border-b border-taupe-800 flex items-center justify-between">
+                  <span className="text-[10px] uppercase tracking-wider font-semibold text-gold-300">
+                    Hasil Pencarian ({quickSearchResults.length})
+                  </span>
+                </div>
                 {quickSearchResults.length === 0 ? (
-                  <p className="px-3 py-2.5 text-[11px] text-taupe-400 italic">
+                  <p className="px-3 py-2.5 text-[11px] text-taupe-300 italic">
                     Tidak ada booking cocok.
                   </p>
                 ) : (
@@ -469,17 +478,17 @@ export const AdminLayout: React.FC = () => {
                         setMobileMenuOpen(false);
                         navigate(`/admin/bookings/${b.booking_code}`);
                       }}
-                      className="w-full text-left px-3 py-2 hover:bg-taupe-800/80 border-b border-taupe-800/60 last:border-b-0 transition-colors"
+                      className="w-full text-left px-3 py-2 hover:bg-taupe-800 border-b border-taupe-800/80 last:border-b-0 transition-colors"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-mono text-[11px] font-semibold text-gold-300">
                           {b.booking_code}
                         </span>
-                        <span className="text-[10px] text-taupe-400 truncate">
+                        <span className="text-[10px] text-taupe-300 truncate">
                           {b.event_date}
                         </span>
                       </div>
-                      <p className="text-[11px] text-ivory-100 truncate">{b.customer_name}</p>
+                      <p className="text-[11px] text-ivory-50 truncate">{b.customer_name}</p>
                     </button>
                   ))
                 )}
