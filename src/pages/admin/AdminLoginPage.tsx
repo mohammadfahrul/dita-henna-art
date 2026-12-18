@@ -17,6 +17,8 @@ import {
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
 import { supabase, isSupabaseConfigured } from '@/services/supabase';
+import { settingsService, DEFAULT_SETTINGS, SystemSettings } from '@/services/settingsService';
+import { getImageFrameStyle } from '@/utils/formatters';
 
 export const AdminLoginPage: React.FC = () => {
   const [email, setEmail] = useState('');
@@ -33,11 +35,16 @@ export const AdminLoginPage: React.FC = () => {
   const [isRecoveryMode, setIsRecoveryMode] = useState(false);
   const [recoveryNewPassword, setRecoveryNewPassword] = useState('');
   const [isSavingRecovery, setIsSavingRecovery] = useState(false);
+  const [settings, setSettings] = useState<SystemSettings>(DEFAULT_SETTINGS);
 
   const { login, isAuthenticated } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const { success, error: toastError } = useToast();
+
+  useEffect(() => {
+    settingsService.getSettings().then(setSettings).catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (window.location.hash.includes('type=recovery')) {
@@ -84,8 +91,16 @@ export const AdminLoginPage: React.FC = () => {
   return (
     <div className="min-h-screen bg-taupe-900 flex flex-col justify-center py-12 sm:px-6 lg:px-8 relative overflow-hidden selection:bg-gold-400 selection:text-taupe-900">
       {/* Soft Glow Background Ambience */}
-      <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-gold-500/10 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute bottom-10 right-10 w-80 h-80 bg-blush-500/5 rounded-full blur-2xl pointer-events-none" />
+      <motion.div
+        animate={{ scale: [1, 1.08, 1], opacity: [0.5, 0.78, 0.5] }}
+        transition={{ duration: 8, repeat: Infinity, ease: 'easeInOut' }}
+        className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-gold-500/10 rounded-full blur-3xl pointer-events-none"
+      />
+      <motion.div
+        animate={{ scale: [1, 1.1, 1], opacity: [0.35, 0.6, 0.35] }}
+        transition={{ duration: 10, repeat: Infinity, ease: 'easeInOut', delay: 1.5 }}
+        className="absolute bottom-10 right-10 w-80 h-80 bg-blush-500/10 rounded-full blur-2xl pointer-events-none"
+      />
 
       <div className="sm:mx-auto sm:w-full sm:max-w-md px-4 relative z-10">
         <Link
@@ -96,21 +111,72 @@ export const AdminLoginPage: React.FC = () => {
           <span>Kembali ke Website Publik</span>
         </Link>
 
-        <div className="text-center space-y-2">
-          <div className="w-14 h-14 rounded-full bg-gradient-to-br from-gold-400 via-gold-500 to-gold-600 flex items-center justify-center mx-auto shadow-gold-glow">
-            <span className="font-serif font-bold text-2xl text-taupe-950">D</span>
-          </div>
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+          className="text-center space-y-2.5"
+        >
+          {/* Brand Logo Medallion with Rotating Gold Halo */}
+          <motion.div
+            initial={{ opacity: 0, scale: 0.86 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ type: 'spring', stiffness: 320, damping: 24 }}
+            className="relative w-20 h-20 flex items-center justify-center mx-auto mb-3"
+          >
+            <motion.div
+              animate={{ rotate: 360 }}
+              transition={{ duration: 12, repeat: Infinity, ease: 'linear' }}
+              className="absolute inset-0 rounded-full"
+              style={{
+                background:
+                  'conic-gradient(from 0deg, rgba(212,175,55,0.85), rgba(212,175,55,0.08) 45%, rgba(212,175,55,0.85) 100%)',
+                padding: '1.5px',
+                WebkitMask:
+                  'linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)',
+                WebkitMaskComposite: 'xor',
+                maskComposite: 'exclude',
+              }}
+            />
+            <div className="w-16 h-16 rounded-full bg-white shadow-gold-glow border border-gold-300/60 overflow-hidden p-1 flex items-center justify-center">
+              <img
+                src={settings.brand_logo || '/icon-192.png'}
+                alt="Logo Dita Henna Art"
+                className="w-full h-full object-cover rounded-full"
+                style={settings.brand_logo ? getImageFrameStyle(settings.brand_logo_frame) : undefined}
+              />
+            </div>
+          </motion.div>
+
           <h1 className="font-serif text-3xl font-medium text-ivory-50 tracking-tight">
             Portal Internal Admin
           </h1>
-          <p className="text-xs text-taupe-400 tracking-wider uppercase">
+          <p className="text-xs text-taupe-300 tracking-[0.2em] uppercase">
             Dita Henna Art • Manajemen Layanan
           </p>
-        </div>
+
+          {/* Subtle Ornamental Gold Divider */}
+          <div className="flex items-center justify-center gap-2 pt-1">
+            <span className="w-10 h-[1px] bg-gradient-to-r from-transparent to-gold-400/70" />
+            <span className="w-1.5 h-1.5 rotate-45 bg-gold-400/80" />
+            <span className="w-10 h-[1px] bg-gradient-to-l from-transparent to-gold-400/70" />
+          </div>
+        </motion.div>
       </div>
 
-      <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-lg px-4 relative z-10">
-        <div className="bg-taupe-900/90 backdrop-blur-xl py-8 px-6 sm:px-10 rounded-3xl border border-taupe-800 shadow-2xl space-y-6">
+      <motion.div
+        initial={{ opacity: 0, y: 18 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.55, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
+        className="mt-8 sm:mx-auto sm:w-full sm:max-w-lg px-4 relative z-10"
+      >
+        <div className="relative bg-taupe-900/90 backdrop-blur-xl py-8 px-6 sm:px-10 rounded-3xl border border-taupe-800 shadow-2xl space-y-6 overflow-hidden">
+          <div
+            className="absolute top-0 inset-x-0 h-[2px] opacity-70"
+            style={{
+              background: 'linear-gradient(90deg, transparent, #C5A880, transparent)',
+            }}
+          />
           {errorMsg && (
             <div className="p-3.5 rounded-xl bg-rose-950/60 border border-rose-800/60 flex items-start gap-2.5 text-xs text-rose-200 animate-in fade-in">
               <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
@@ -212,7 +278,7 @@ export const AdminLoginPage: React.FC = () => {
             </p>
           </div>
         </div>
-      </div>
+      </motion.div>
 
       {/* Modal Lupa Kata Sandi & Cara Pemulihan */}
       <AnimatePresence>
