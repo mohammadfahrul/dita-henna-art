@@ -389,57 +389,125 @@ export const DashboardOverviewPage: React.FC = () => {
               </p>
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead>
-                  <tr className="border-b border-champagne-200 text-taupe-400 uppercase tracking-wider font-semibold">
-                    <th className="pb-3">Kode</th>
-                    <th className="pb-3">Pelanggan</th>
-                    <th className="pb-3">Paket</th>
-                    <th className="pb-3">Tanggal Acara</th>
-                    <th className="pb-3">Status</th>
-                    <th className="pb-3 text-right">Aksi</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-champagne-100">
-                  {bookings.slice(0, 6).map((b) => (
-                    <tr key={b.booking_code} className="hover:bg-champagne-50/50 transition-colors">
-                      <td className="py-3 font-mono font-bold text-taupe-900">{b.booking_code}</td>
-                      <td className="py-3">
-                        <span className="font-semibold text-taupe-900 block">{b.customer_name}</span>
-                        <span className="text-[11px] text-taupe-500">{b.customer_whatsapp}</span>
-                      </td>
-                      <td className="py-3 text-taupe-700">{b.package_name_snapshot}</td>
-                      <td className="py-3 text-taupe-700">
-                        {b.event_date} <br />
-                        <span className="text-[10px] text-taupe-400">{b.event_time} WITA</span>
-                      </td>
-                      <td className="py-3">
-                        <span className={`px-2.5 py-1 rounded-full text-[10px] font-semibold ${b.status === 'SUBMITTED'
+            <>
+              {/* Mobile Card View (< md) */}
+              <div className="md:hidden space-y-3">
+                {bookings.slice(0, 6).map((b) => (
+                  <div
+                    key={`dash-m-${b.booking_code}`}
+                    className="p-4 rounded-2xl bg-white border border-champagne-200 shadow-soft space-y-3"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <Link
+                          to={`/admin/bookings/${b.booking_code}`}
+                          className="font-mono text-xs font-bold text-taupe-900 hover:text-gold-700 inline-flex items-center gap-1"
+                        >
+                          <span>{b.booking_code}</span>
+                          <ChevronRight className="w-3.5 h-3.5 text-taupe-400" />
+                        </Link>
+                        <p className="text-[11px] text-taupe-500 mt-0.5">
+                          {b.package_name_snapshot || 'Paket Henna'}
+                        </p>
+                      </div>
+                      <span
+                        className={`px-2.5 py-1 rounded-full text-[10px] font-semibold shrink-0 ${
+                          b.status === 'SUBMITTED'
                             ? 'bg-amber-100 text-amber-800'
                             : b.status === 'APPROVED'
                               ? 'bg-blue-100 text-blue-800'
                               : b.status === 'CONFIRMED'
                                 ? 'bg-emerald-100 text-emerald-800'
                                 : 'bg-gray-100 text-gray-800'
-                          }`}>
-                          {b.status}
-                        </span>
-                      </td>
-                      <td className="py-3 text-right">
-                        <Link
-                          to={`/admin/bookings/${b.booking_code}`}
-                          className="btn-outline text-[11px] py-1 px-3 inline-flex items-center gap-1"
-                        >
-                          <Eye className="w-3 h-3" />
-                          <span>Detail</span>
-                        </Link>
-                      </td>
+                        }`}
+                      >
+                        {b.status}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2 text-xs bg-champagne-50/70 p-3 rounded-xl border border-champagne-200/80">
+                      <div className="min-w-0">
+                        <span className="text-[10px] text-taupe-400 block">Pelanggan</span>
+                        <p className="font-semibold text-taupe-900 truncate">{b.customer_name}</p>
+                        <p className="text-[11px] text-taupe-500 font-mono truncate">
+                          {b.customer_whatsapp}
+                        </p>
+                      </div>
+                      <div className="min-w-0">
+                        <span className="text-[10px] text-taupe-400 block">Tanggal Acara</span>
+                        <p className="font-semibold text-taupe-900 truncate">
+                          {formatIndonesianDate(b.event_date)}
+                        </p>
+                        <p className="text-[10px] text-taupe-500 truncate">
+                          {b.event_time} WITA
+                        </p>
+                      </div>
+                    </div>
+
+                    <Link
+                      to={`/admin/bookings/${b.booking_code}`}
+                      className="w-full py-2 px-3 rounded-xl bg-champagne-100 hover:bg-champagne-200 text-taupe-800 text-xs font-medium flex items-center justify-center gap-1.5 transition-colors"
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                      <span>Lihat Detail Booking</span>
+                    </Link>
+                  </div>
+                ))}
+              </div>
+
+              {/* Desktop Table View (>= md) */}
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-champagne-200 text-taupe-400 uppercase tracking-wider font-semibold">
+                      <th className="pb-3">Kode</th>
+                      <th className="pb-3">Pelanggan</th>
+                      <th className="pb-3">Paket</th>
+                      <th className="pb-3">Tanggal Acara</th>
+                      <th className="pb-3">Status</th>
+                      <th className="pb-3 text-right">Aksi</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-champagne-100">
+                    {bookings.slice(0, 6).map((b) => (
+                      <tr key={b.booking_code} className="hover:bg-champagne-50/50 transition-colors">
+                        <td className="py-3 font-mono font-bold text-taupe-900">{b.booking_code}</td>
+                        <td className="py-3">
+                          <span className="font-semibold text-taupe-900 block">{b.customer_name}</span>
+                          <span className="text-[11px] text-taupe-500">{b.customer_whatsapp}</span>
+                        </td>
+                        <td className="py-3 text-taupe-700">{b.package_name_snapshot}</td>
+                        <td className="py-3 text-taupe-700">
+                          {b.event_date} <br />
+                          <span className="text-[10px] text-taupe-400">{b.event_time} WITA</span>
+                        </td>
+                        <td className="py-3">
+                          <span className={`px-2.5 py-1 rounded-full text-[10px] font-semibold ${b.status === 'SUBMITTED'
+                              ? 'bg-amber-100 text-amber-800'
+                              : b.status === 'APPROVED'
+                                ? 'bg-blue-100 text-blue-800'
+                                : b.status === 'CONFIRMED'
+                                  ? 'bg-emerald-100 text-emerald-800'
+                                  : 'bg-gray-100 text-gray-800'
+                            }`}>
+                            {b.status}
+                          </span>
+                        </td>
+                        <td className="py-3 text-right">
+                          <Link
+                            to={`/admin/bookings/${b.booking_code}`}
+                            className="btn-outline text-[11px] py-1 px-3 inline-flex items-center gap-1"
+                          >
+                            <Eye className="w-3 h-3" />
+                            <span>Detail</span>
+                          </Link>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
         </div>
 

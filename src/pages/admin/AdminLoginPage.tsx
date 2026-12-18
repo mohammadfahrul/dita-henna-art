@@ -194,7 +194,7 @@ export const AdminLoginPage: React.FC = () => {
                 <input
                   type="email"
                   required
-                  placeholder="admin@ditahenna.art"
+                  placeholder="nama@email.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="w-full pl-10 pr-4 py-3 rounded-xl bg-white border border-champagne-300 focus:border-gold-500 focus:ring-2 focus:ring-gold-400/30 focus:outline-none text-sm text-taupe-900 font-medium placeholder-taupe-400 transition-all shadow-sm"
@@ -339,14 +339,14 @@ export const AdminLoginPage: React.FC = () => {
                   className="space-y-3 text-xs"
                 >
                   <p className="text-taupe-600 leading-relaxed">
-                    Masukkan email admin yang terdaftar di Supabase Auth untuk menerima tautan pemulihan kata sandi:
+                    Masukkan email admin yang terdaftar untuk menerima tautan pemulihan kata sandi:
                   </p>
                   <input
                     type="email"
                     required
                     value={resetEmail}
                     onChange={(e) => setResetEmail(e.target.value)}
-                    placeholder="admin@ditahenna.art"
+                    placeholder="nama@email.com"
                     className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-champagne-300 focus:border-gold-500 focus:outline-none text-taupe-900"
                   />
                   {resetSentMsg && (
@@ -366,25 +366,13 @@ export const AdminLoginPage: React.FC = () => {
                 </form>
               ) : (
                 <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900 leading-relaxed">
-                  <strong>Mode Lokal Aktif:</strong> Reset via email otomatis hanya aktif setelah website terhubung ke Supabase Auth.
+                  Layanan pemulihan email belum tersedia. Silakan hubungi pemilik studio secara langsung untuk verifikasi internal.
                 </div>
               )}
 
-              <div className="p-4 rounded-2xl bg-champagne-100/70 border border-champagne-200 text-xs text-taupe-700 space-y-2">
-                <strong className="text-taupe-900 block">Cara Pemulihan Alternatif:</strong>
-                <ol className="list-decimal list-inside space-y-1 text-[11px] leading-relaxed">
-                  <li>Jika lupa sandi pada akun staff, hubungi <strong>Super Admin</strong> untuk mengatur ulang akses akun Anda.</li>
-                  <li>Jika website sudah terhubung ke <strong>Supabase</strong>, Super Admin juga dapat mengirim ulang reset password langsung dari menu <em>Supabase Dashboard → Authentication → Users</em>.</li>
-                </ol>
-                <a
-                  href="https://wa.me/6285796603940?text=Halo%20Super%20Admin%20Dita,%20saya%20membutuhkan%20bantuan%20pemulihan%20kata%20sandi%20akun%20admin%20Dita%20Henna%20Art."
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 text-emerald-700 hover:text-emerald-800 font-semibold underline pt-1"
-                >
-                  <MessageCircle className="w-3.5 h-3.5" />
-                  <span>Hubungi Super Admin via WhatsApp</span>
-                </a>
+              <div className="p-3.5 rounded-2xl bg-champagne-100/70 border border-champagne-200 text-[11px] text-taupe-600 leading-relaxed">
+                <strong className="text-taupe-900 block mb-1">Catatan Keamanan:</strong>
+                Untuk menjaga keamanan data studio, pemulihan akun hanya dapat dilakukan melalui email admin yang terdaftar atau verifikasi langsung bersama pemilik studio.
               </div>
             </motion.div>
           </motion.div>

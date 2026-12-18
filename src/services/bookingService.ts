@@ -180,7 +180,15 @@ export const bookingService = {
           event_lat: bookingData.event_lat ?? null,
           event_lng: bookingData.event_lng ?? null,
           location_map_url: bookingData.location_map_url || null,
-          event_notes: bookingData.event_notes || null,
+          event_notes:
+            [
+              bookingData.event_notes?.trim(),
+              bookingData.design_notes?.trim()
+                ? `Catatan Desain: ${bookingData.design_notes.trim()}`
+                : '',
+            ]
+              .filter(Boolean)
+              .join('\n\n') || null,
 
           package_id: bookingData.package_id,
           package_name_snapshot: bookingData.package_name_snapshot,
@@ -225,12 +233,18 @@ export const bookingService = {
                     .filter((a: any) => a.file_url || a.url)
                     .map((a: any) => ({
                       booking_id: rpcBooking.id,
-                      attachment_type: 'DESIGN_REFERENCE',
                       file_url: a.file_url || a.url,
                       file_name: a.file_name || a.name || 'referensi-desain.jpg',
+                      file_type: a.file_type || 'image/jpeg',
+                      file_size: typeof a.size === 'number' ? a.size : typeof a.file_size === 'number' ? a.file_size : null,
                     }));
                   if (attachmentRows.length > 0) {
-                    await supabase.from('booking_attachments').insert(attachmentRows);
+                    const { error: attErr } = await supabase
+                      .from('booking_attachments')
+                      .insert(attachmentRows);
+                    if (attErr) {
+                      console.warn('Supabase booking_attachments insert warning:', attErr.message);
+                    }
                   }
                 }
               }
