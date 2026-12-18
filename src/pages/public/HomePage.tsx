@@ -36,6 +36,7 @@ export const HomePage: React.FC = () => {
   const [portfolio, setPortfolio] = useState<PortfolioItem[]>([]);
   const [activePortfolioItem, setActivePortfolioItem] = useState<PortfolioItem | null>(null);
   const [reviews, setReviews] = useState<ClientReview[]>([]);
+  const [showAllReviews, setShowAllReviews] = useState<boolean>(false);
   const [reviewModalOpen, setReviewModalOpen] = useState<boolean>(false);
   const [settings, setSettings] = useState<SystemSettings>(DEFAULT_SETTINGS);
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -47,7 +48,7 @@ export const HomePage: React.FC = () => {
           packageService.getPackages(),
           portfolioService.getPublishedPortfolio(),
           settingsService.getSettings(),
-          reviewService.getLatestReviews(5),
+          reviewService.getLatestReviews(),
         ]);
         setPackages(pkgData);
         setPortfolio(portData.slice(0, 4));
@@ -89,7 +90,7 @@ export const HomePage: React.FC = () => {
   }, [isLoading]);
 
   const handleReviewSubmitted = async () => {
-    const latest = await reviewService.getLatestReviews(5);
+    const latest = await reviewService.getLatestReviews();
     setReviews(latest);
   };
 
@@ -476,14 +477,14 @@ export const HomePage: React.FC = () => {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {reviews.map((rev, idx) => (
+          {(showAllReviews ? reviews : reviews.slice(0, 6)).map((rev, idx) => (
             <MotionCard
               key={rev.id}
               index={idx}
               className="card-luxury p-6 flex flex-col justify-between space-y-4 hover:border-gold-300/70"
             >
               <div className="space-y-3">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <div className="flex text-gold-400 gap-1">
                     {[...Array(5)].map((_, i) => (
                       <Star
@@ -493,12 +494,20 @@ export const HomePage: React.FC = () => {
                       />
                     ))}
                   </div>
-                  {rev.is_verified_client && (
-                    <span className="inline-flex items-center gap-1 text-[10px] font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-                      <ShieldCheck className="w-3 h-3" />
-                      <span>Terverifikasi</span>
-                    </span>
-                  )}
+                  <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                    {rev.is_featured && (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-medium text-gold-800 bg-gold-100/80 px-2 py-0.5 rounded-full border border-gold-300">
+                        <Sparkles className="w-2.5 h-2.5" />
+                        <span>Pilihan</span>
+                      </span>
+                    )}
+                    {rev.is_verified_client && (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+                        <ShieldCheck className="w-3 h-3" />
+                        <span>Terverifikasi</span>
+                      </span>
+                    )}
+                  </div>
                 </div>
 
                 <p className="text-xs sm:text-sm text-taupe-700 italic leading-relaxed">
@@ -513,6 +522,20 @@ export const HomePage: React.FC = () => {
             </MotionCard>
           ))}
         </div>
+
+        {reviews.length > 6 && (
+          <div className="text-center">
+            <button
+              type="button"
+              onClick={() => setShowAllReviews((prev) => !prev)}
+              className="text-xs font-medium text-gold-700 hover:text-gold-800 underline"
+            >
+              {showAllReviews
+                ? 'Tampilkan Lebih Sedikit'
+                : `Lihat Semua Ulasan (${reviews.length})`}
+            </button>
+          </div>
+        )}
 
         <div className="text-center pt-2">
           <button

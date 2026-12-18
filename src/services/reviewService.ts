@@ -90,18 +90,18 @@ export const reviewService = {
   },
 
   /**
-   * Fetch latest N published reviews (featured first, then newest)
+   * Fetch published reviews (featured/pinned first, then newest)
    */
-  async getLatestReviews(limit = 5): Promise<ClientReview[]> {
+  async getLatestReviews(limit?: number): Promise<ClientReview[]> {
     const all = await this.getAllReviews();
-    return all
+    const sorted = all
       .filter((r) => r.is_published !== false)
       .sort((a, b) => {
         const featDiff = (b.is_featured ? 1 : 0) - (a.is_featured ? 1 : 0);
         if (featDiff !== 0) return featDiff;
         return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
-      })
-      .slice(0, limit);
+      });
+    return typeof limit === 'number' ? sorted.slice(0, limit) : sorted;
   },
 
   /**
@@ -122,9 +122,14 @@ export const reviewService = {
 
     if (isSupabaseConfigured) {
       try {
-        await supabase.from('client_reviews').update(updates).eq('id', id);
+        const { error } = await supabase.from('client_reviews').update(updates).eq('id', id);
+        if (error) {
+          console.warn('Supabase updateReviewModeration error:', error);
+          return false;
+        }
       } catch (err) {
         console.warn('Supabase updateReviewModeration warning:', err);
+        return false;
       }
     }
     return true;
@@ -145,9 +150,14 @@ export const reviewService = {
 
     if (isSupabaseConfigured) {
       try {
-        await supabase.from('client_reviews').delete().eq('id', id);
+        const { error } = await supabase.from('client_reviews').delete().eq('id', id);
+        if (error) {
+          console.warn('Supabase deleteReview error:', error);
+          return false;
+        }
       } catch (err) {
         console.warn('Supabase deleteReview warning:', err);
+        return false;
       }
     }
     return true;
@@ -182,28 +192,49 @@ export const reviewService = {
       rating: Math.min(5, Math.max(1, payload.rating)),
       comment: payload.comment.trim(),
       is_verified_client: isVerified,
+      is_published: true,
+      is_featured: false,
       created_at: new Date().toISOString(),
     };
+
+    if (isSupabaseConfigured) {
+      try {
+        const { data, error } = await supabase
+          .from('client_reviews')
+          .insert({
+            booking_code: newReview.booking_code || null,
+            client_name: newReview.client_name,
+            event_info: newReview.event_info,
+            rating: newReview.rating,
+            comment: newReview.comment,
+            is_verified_client: newReview.is_verified_client,
+            is_published: true,
+            is_featured: false,
+          })
+          .select()
+          .single();
+
+        if (error) {
+          console.error('Supabase submitReview error:', error);
+          return { success: false, error: 'Gagal menyimpan ulasan ke server. Silakan coba lagi.' };
+        }
+
+        const inserted = (data as ClientReview) || newReview;
+        const saved = localStorage.getItem(LOCAL_REVIEWS_KEY);
+        const current: ClientReview[] = saved ? JSON.parse(saved) : [...INITIAL_REVIEWS];
+        current.unshift(inserted);
+        localStorage.setItem(LOCAL_REVIEWS_KEY, JSON.stringify(current));
+        return { success: true, review: inserted };
+      } catch (err) {
+        console.error('Supabase submitReview exception:', err);
+        return { success: false, error: 'Terjadi gangguan koneksi saat mengirim ulasan.' };
+      }
+    }
 
     const saved = localStorage.getItem(LOCAL_REVIEWS_KEY);
     const current: ClientReview[] = saved ? JSON.parse(saved) : [...INITIAL_REVIEWS];
     current.unshift(newReview);
     localStorage.setItem(LOCAL_REVIEWS_KEY, JSON.stringify(current));
-
-    if (isSupabaseConfigured) {
-      try {
-        await supabase.from('client_reviews').insert({
-          booking_code: newReview.booking_code || null,
-          client_name: newReview.client_name,
-          event_info: newReview.event_info,
-          rating: newReview.rating,
-          comment: newReview.comment,
-          is_verified_client: newReview.is_verified_client,
-        });
-      } catch (err) {
-        console.warn('Supabase submitReview notice (saved locally):', err);
-      }
-    }
 
     return { success: true, review: newReview };
   },

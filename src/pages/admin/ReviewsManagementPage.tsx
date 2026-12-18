@@ -101,7 +101,7 @@ export const ReviewsManagementPage: React.FC = () => {
             Ulasan &amp; Testimoni Klien
           </h1>
           <p className="text-xs sm:text-sm text-taupe-500 font-light mt-1">
-            Kelola ulasan klien yang tampil di halaman depan Beranda.
+            Semua ulasan klien tersimpan tanpa batas. Ulasan baru otomatis tampil paling atas setelah ulasan yang Disematkan, dan Anda dapat memilih ulasan mana yang ditayangkan.
           </p>
         </div>
 
