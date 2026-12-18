@@ -32,6 +32,7 @@ export const BookingStatusLookupPage: React.FC = () => {
   const [rescheduleDate, setRescheduleDate] = useState('');
   const [rescheduleTime, setRescheduleTime] = useState('08:00');
   const [rescheduleReason, setRescheduleReason] = useState('');
+  const [rescheduleWhatsappLast4, setRescheduleWhatsappLast4] = useState('');
   const [isSubmittingReschedule, setIsSubmittingReschedule] = useState(false);
   const [pendingProofPreview, setPendingProofPreview] = useState<string | null>(null);
   const [pendingProofFileName, setPendingProofFileName] = useState<string>('');
@@ -65,7 +66,7 @@ export const BookingStatusLookupPage: React.FC = () => {
     const onFocus = () => {
       bookingService.getBookingByCode(code).then((fresh) => {
         if (fresh) setBooking(fresh);
-      }).catch(() => {});
+      }).catch(() => { });
     };
     window.addEventListener('focus', onFocus);
     return () => window.removeEventListener('focus', onFocus);
@@ -252,8 +253,8 @@ export const BookingStatusLookupPage: React.FC = () => {
   const minBookingDays = settings.min_booking_days_notice || 7;
   const canRequestReschedule = Boolean(
     booking &&
-      ['SUBMITTED', 'UNDER_REVIEW', 'APPROVED', 'DP_VERIFICATION', 'CONFIRMED'].includes(booking.status) &&
-      getDaysDifference(booking.event_date) >= maxRescheduleDays
+    ['SUBMITTED', 'UNDER_REVIEW', 'APPROVED', 'DP_VERIFICATION', 'CONFIRMED'].includes(booking.status) &&
+    getDaysDifference(booking.event_date) >= maxRescheduleDays
   );
 
   const handleRescheduleSubmit = async (e: React.FormEvent) => {
@@ -271,6 +272,11 @@ export const BookingStatusLookupPage: React.FC = () => {
       error('Mohon tuliskan alasan pengajuan perubahan jadwal.');
       return;
     }
+    const cleanWaLast4 = rescheduleWhatsappLast4.replace(/\D/g, '');
+    if (cleanWaLast4.length !== 4) {
+      error('Masukkan 4 digit terakhir nomor WhatsApp pemesan untuk verifikasi.');
+      return;
+    }
 
     setIsSubmittingReschedule(true);
     try {
@@ -285,6 +291,7 @@ export const BookingStatusLookupPage: React.FC = () => {
         newDate: rescheduleDate,
         newTime: rescheduleTime,
         reason: rescheduleReason,
+        whatsappLast4: cleanWaLast4,
       });
 
       if (!res.success) {
@@ -299,6 +306,7 @@ export const BookingStatusLookupPage: React.FC = () => {
       }));
       setRescheduleModalOpen(false);
       setRescheduleReason('');
+      setRescheduleWhatsappLast4('');
       success('Pengajuan ubah jadwal berhasil dikirim dan sedang ditinjau oleh admin.');
     } catch {
       error('Terjadi kesalahan saat mengirim pengajuan ubah jadwal.');
@@ -343,9 +351,8 @@ export const BookingStatusLookupPage: React.FC = () => {
                   setLookupMode(tab.key);
                   setNotFound(false);
                 }}
-                className={`relative py-2 px-3 rounded-xl text-xs font-semibold transition-colors ${
-                  active ? 'text-taupe-900' : 'text-taupe-500 hover:text-taupe-800'
-                }`}
+                className={`relative py-2 px-3 rounded-xl text-xs font-semibold transition-colors ${active ? 'text-taupe-900' : 'text-taupe-500 hover:text-taupe-800'
+                  }`}
               >
                 {active && (
                   <motion.span
@@ -789,6 +796,22 @@ export const BookingStatusLookupPage: React.FC = () => {
                   onChange={(e) => setRescheduleReason(e.target.value)}
                   placeholder="Contoh: Perubahan jadwal akad dari pihak keluarga"
                   className="w-full p-2.5 rounded-xl border border-champagne-300 bg-white text-taupe-900 resize-none"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="font-semibold text-taupe-700 block">
+                  Verifikasi Keamanan — 4 Digit Terakhir Nomor WhatsApp Pemesan:
+                </label>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={4}
+                  required
+                  value={rescheduleWhatsappLast4}
+                  onChange={(e) => setRescheduleWhatsappLast4(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                  placeholder="Contoh: 3940"
+                  className="w-full p-2.5 rounded-xl border border-champagne-300 bg-white text-taupe-900 font-mono tracking-widest"
                 />
               </div>
 

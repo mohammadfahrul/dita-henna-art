@@ -186,13 +186,13 @@ export const BookingPage: React.FC = () => {
         const nextList =
           !exists && baseList.length < 5
             ? [
-                ...baseList,
-                {
-                  name: `${incomingRef.title || 'Referensi Portofolio'}.jpg`,
-                  url: incomingRef.image_url,
-                  size: 0,
-                },
-              ]
+              ...baseList,
+              {
+                name: `${incomingRef.title || 'Referensi Portofolio'}.jpg`,
+                url: incomingRef.image_url,
+                size: 0,
+              },
+            ]
             : baseList;
         setReferenceImages(nextList);
 
@@ -398,6 +398,11 @@ export const BookingPage: React.FC = () => {
 
   // Submit Booking
   const handleSubmitBooking = async () => {
+    const lastBookingTs = Number(localStorage.getItem('dha_last_booking_ts') || '0');
+    if (Date.now() - lastBookingTs < 45000) {
+      error('Mohon tunggu beberapa saat sebelum mengajukan pemesanan baru.');
+      return;
+    }
     if (!validateStep(1) || !validateStep(2) || !validateStep(3) || !validateStep(4)) return;
 
     setIsSubmitting(true);
@@ -504,6 +509,7 @@ export const BookingPage: React.FC = () => {
         }
       }
 
+      localStorage.setItem('dha_last_booking_ts', String(Date.now()));
       navigate(`/booking/success/${finalBookingCode}`);
     } catch (err: any) {
       error(err.message || 'Gagal mengirim formulir booking. Silakan coba lagi.');
@@ -595,9 +601,8 @@ export const BookingPage: React.FC = () => {
                 key={s.num}
                 type="button"
                 disabled={s.num > currentStep}
-                className={`flex flex-col items-center gap-1.5 transition-opacity ${
-                  s.num <= currentStep ? 'cursor-pointer' : 'cursor-default opacity-60'
-                }`}
+                className={`flex flex-col items-center gap-1.5 transition-opacity ${s.num <= currentStep ? 'cursor-pointer' : 'cursor-default opacity-60'
+                  }`}
                 onClick={() => {
                   if (s.num < currentStep) setCurrentStep(s.num);
                 }}
@@ -829,185 +834,185 @@ export const BookingPage: React.FC = () => {
                 </p>
               </div>
 
-            <div className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="text-xs font-bold uppercase tracking-wider text-taupe-700 block mb-1.5">
-                    Jenis Acara *
-                  </label>
-                  <select
-                    value={formData.eventType}
-                    onChange={(e) => setFormData({ ...formData, eventType: e.target.value })}
-                    className="w-full px-4 py-3 rounded-xl bg-ivory-50 border border-champagne-300 focus:border-gold-500 focus:outline-none text-sm text-taupe-900"
-                  >
-                    <option value="Pernikahan (Mappacci,Akad & Resepsi)">Pernikahan (Mappacci, Akad & Resepsi)</option>
-                    <option value="Pernikahan (Akad & Resepsi)">Pernikahan (Akad & Resepsi)</option>
-                    <option value="Akad Nikah Saja">Akad Nikah Saja</option>
-                    <option value="Resepsi Saja">Resepsi Saja</option>
-                    <option value="Lamaran / Tunangan">Lamaran / Tunangan</option>
-                    <option value="Mappacci Saja">Mappacci Saja</option>
-                    <option value="After Wedding">After Wedding</option>
-                    <option value="Wisuda / Pesta Lainnya">Wisuda / Pesta Lainnya</option>
-                  </select>
+              <div className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="text-xs font-bold uppercase tracking-wider text-taupe-700 block mb-1.5">
+                      Jenis Acara *
+                    </label>
+                    <select
+                      value={formData.eventType}
+                      onChange={(e) => setFormData({ ...formData, eventType: e.target.value })}
+                      className="w-full px-4 py-3 rounded-xl bg-ivory-50 border border-champagne-300 focus:border-gold-500 focus:outline-none text-sm text-taupe-900"
+                    >
+                      <option value="Pernikahan (Mappacci,Akad & Resepsi)">Pernikahan (Mappacci, Akad & Resepsi)</option>
+                      <option value="Pernikahan (Akad & Resepsi)">Pernikahan (Akad & Resepsi)</option>
+                      <option value="Akad Nikah Saja">Akad Nikah Saja</option>
+                      <option value="Resepsi Saja">Resepsi Saja</option>
+                      <option value="Lamaran / Tunangan">Lamaran / Tunangan</option>
+                      <option value="Mappacci Saja">Mappacci Saja</option>
+                      <option value="After Wedding">After Wedding</option>
+                      <option value="Wisuda / Pesta Lainnya">Wisuda / Pesta Lainnya</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="text-xs font-bold uppercase tracking-wider text-taupe-700 block mb-1.5">
+                      Wilayah / Kota / Kabupaten *
+                    </label>
+                    <select
+                      value={formData.eventCity}
+                      onChange={(e) => setFormData({ ...formData, eventCity: e.target.value })}
+                      className="w-full px-4 py-3 rounded-xl bg-ivory-50 border border-champagne-300 focus:border-gold-500 focus:outline-none text-sm text-taupe-900"
+                    >
+                      <option value="Kec. Balaesang">Kec. Balaesang</option>
+                      <option value="Kec. Balaesang Tanjung">Kec. Balaesang Tanjung</option>
+                      <option value="Kab. Donggala (Kecamatan Lainnya)">Kab. Donggala (Kecamatan Lainnya)</option>
+                      <option value="Kota Palu">Kota Palu</option>
+                      <option value="Kab. Sigi">Kab. Sigi</option>
+                      <option value="Kab. Parigi Moutong">Kab. Parigi Moutong</option>
+                      <option value="Wilayah Sekitarnya">Wilayah Sekitarnya (Sesuai Kesepakatan)</option>
+                    </select>
+                  </div>
                 </div>
 
-                <div>
-                  <label className="text-xs font-bold uppercase tracking-wider text-taupe-700 block mb-1.5">
-                    Wilayah / Kota / Kabupaten *
-                  </label>
-                  <select
-                    value={formData.eventCity}
-                    onChange={(e) => setFormData({ ...formData, eventCity: e.target.value })}
-                    className="w-full px-4 py-3 rounded-xl bg-ivory-50 border border-champagne-300 focus:border-gold-500 focus:outline-none text-sm text-taupe-900"
-                  >
-                    <option value="Kec. Balaesang">Kec. Balaesang</option>
-                    <option value="Kec. Balaesang Tanjung">Kec. Balaesang Tanjung</option>
-                    <option value="Kab. Donggala (Kecamatan Lainnya)">Kab. Donggala (Kecamatan Lainnya)</option>
-                    <option value="Kota Palu">Kota Palu</option>
-                    <option value="Kab. Sigi">Kab. Sigi</option>
-                    <option value="Kab. Parigi Moutong">Kab. Parigi Moutong</option>
-                    <option value="Wilayah Sekitarnya">Wilayah Sekitarnya (Sesuai Kesepakatan)</option>
-                  </select>
-                </div>
-              </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="text-xs font-bold uppercase tracking-wider text-taupe-700 block mb-1.5">
+                      Tanggal Acara (Minimal H-{minBookingDays}) *
+                    </label>
+                    <input
+                      type="date"
+                      required
+                      min={minDateStr}
+                      value={formData.eventDate}
+                      onChange={(e) => {
+                        const nextDate = e.target.value;
+                        setFormData({ ...formData, eventDate: nextDate });
+                        if (nextDate && blockedDates.includes(nextDate)) {
+                          error('Tanggal ini sedang ditutup dan tidak tersedia untuk pemesanan.');
+                        }
+                      }}
+                      className={`w-full px-4 py-3 rounded-xl bg-ivory-50 border focus:outline-none text-sm text-taupe-900 ${isSelectedDateBlocked
+                        ? 'border-rose-500 focus:border-rose-600'
+                        : 'border-champagne-300 focus:border-gold-500'
+                        }`}
+                    />
+                    {formData.eventDate && (
+                      <div className="space-y-1.5 mt-1.5">
+                        {!isSelectedDateBlocked && (
+                          <p className={`text-[11px] ${getDaysDifference(formData.eventDate) < minBookingDays ? 'text-rose-600 font-semibold' : 'text-emerald-600 font-medium'}`}>
+                            {getDaysDifference(formData.eventDate) < minBookingDays
+                              ? `Tanggal terlalu dekat. Minimal H-${minBookingDays} sebelum acara.`
+                              : `✓ Tanggal memenuhi syarat (${getDaysDifference(formData.eventDate)} hari sebelum acara).`}
+                          </p>
+                        )}
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="text-xs font-bold uppercase tracking-wider text-taupe-700 block mb-1.5">
-                    Tanggal Acara (Minimal H-{minBookingDays}) *
-                  </label>
-                  <input
-                    type="date"
-                    required
-                    min={minDateStr}
-                    value={formData.eventDate}
-                    onChange={(e) => {
-                      const nextDate = e.target.value;
-                      setFormData({ ...formData, eventDate: nextDate });
-                      if (nextDate && blockedDates.includes(nextDate)) {
-                        error('Tanggal ini sedang ditutup dan tidak tersedia untuk pemesanan.');
-                      }
-                    }}
-                    className={`w-full px-4 py-3 rounded-xl bg-ivory-50 border focus:outline-none text-sm text-taupe-900 ${isSelectedDateBlocked
-                      ? 'border-rose-500 focus:border-rose-600'
-                      : 'border-champagne-300 focus:border-gold-500'
-                      }`}
-                  />
-                  {formData.eventDate && (
-                    <div className="space-y-1.5 mt-1.5">
-                      {!isSelectedDateBlocked && (
-                        <p className={`text-[11px] ${getDaysDifference(formData.eventDate) < minBookingDays ? 'text-rose-600 font-semibold' : 'text-emerald-600 font-medium'}`}>
-                          {getDaysDifference(formData.eventDate) < minBookingDays
-                            ? `Tanggal terlalu dekat. Minimal H-${minBookingDays} sebelum acara.`
-                            : `✓ Tanggal memenuhi syarat (${getDaysDifference(formData.eventDate)} hari sebelum acara).`}
-                        </p>
-                      )}
-
-                      {/* Blocked Date Error */}
-                      {isSelectedDateBlocked ? (
-                        <div className="p-3 rounded-xl bg-rose-50 border border-rose-300 text-rose-900 text-[11px] flex items-start gap-2">
-                          <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-                          <div>
-                            <strong className="block font-semibold text-rose-950">Tanggal Tidak Tersedia:</strong>
-                            Mohon maaf, tanggal ini sedang ditutup dan tidak menerima pemesanan. Silakan pilih tanggal acara lain.
+                        {/* Blocked Date Error */}
+                        {isSelectedDateBlocked ? (
+                          <div className="p-3 rounded-xl bg-rose-50 border border-rose-300 text-rose-900 text-[11px] flex items-start gap-2">
+                            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                            <div>
+                              <strong className="block font-semibold text-rose-950">Tanggal Tidak Tersedia:</strong>
+                              Mohon maaf, tanggal ini sedang ditutup dan tidak menerima pemesanan. Silakan pilih tanggal acara lain.
+                            </div>
                           </div>
-                        </div>
-                      ) : dateConflicts.length > 0 ? (
-                        <div className="p-3 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-[11px] flex items-start gap-2">
-                          <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                          <div>
-                            <strong className="block font-semibold text-amber-950">Potensi Jadwal Padat:</strong>
-                            Tanggal ini telah memiliki booking resmi lain. Permintaan Anda tetap dapat diajukan untuk peninjauan ketersediaan jam oleh admin.
+                        ) : dateConflicts.length > 0 ? (
+                          <div className="p-3 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-[11px] flex items-start gap-2">
+                            <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                            <div>
+                              <strong className="block font-semibold text-amber-950">Potensi Jadwal Padat:</strong>
+                              Tanggal ini telah memiliki booking resmi lain. Permintaan Anda tetap dapat diajukan untuk peninjauan ketersediaan jam oleh admin.
+                            </div>
                           </div>
-                        </div>
-                      ) : null}
-                    </div>
-                  )}
+                        ) : null}
+                      </div>
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="text-xs font-bold uppercase tracking-wider text-taupe-700 block mb-1.5">
+                      Jam Acara / Jam Pengerjaan *
+                    </label>
+                    <input
+                      type="time"
+                      required
+                      value={formData.eventTime}
+                      onChange={(e) => setFormData({ ...formData, eventTime: e.target.value })}
+                      className="w-full px-4 py-3 rounded-xl bg-ivory-50 border border-champagne-300 focus:border-gold-500 focus:outline-none text-sm text-taupe-900"
+                    />
+                    <span className="text-[10px] text-taupe-400 block mt-1">Zona Waktu: Asia/Makassar (WITA)</span>
+                  </div>
+                </div>
+
+                {/* Interactive Public Availability Calendar */}
+                <div className="space-y-2">
+                  <span className="text-xs font-bold uppercase tracking-wider text-taupe-700 block">
+                    Pilih Langsung dari Kalender Ketersediaan:
+                  </span>
+                  <PublicAvailabilityCalendar
+                    selectedDate={formData.eventDate}
+                    minBookingDays={minBookingDays}
+                    onSelectDate={(dateStr) => setFormData({ ...formData, eventDate: dateStr })}
+                  />
                 </div>
 
                 <div>
                   <label className="text-xs font-bold uppercase tracking-wider text-taupe-700 block mb-1.5">
-                    Jam Acara / Jam Pengerjaan *
+                    Alamat Lengkap Lokasi Acara *
                   </label>
-                  <input
-                    type="time"
+                  <textarea
                     required
-                    value={formData.eventTime}
-                    onChange={(e) => setFormData({ ...formData, eventTime: e.target.value })}
-                    className="w-full px-4 py-3 rounded-xl bg-ivory-50 border border-champagne-300 focus:border-gold-500 focus:outline-none text-sm text-taupe-900"
+                    rows={3}
+                    placeholder="Jl. / Nama Gedung / Perumahan / No. Rumah, RT/RW, Kelurahan, Kecamatan"
+                    value={formData.eventAddress}
+                    onChange={(e) => setFormData({ ...formData, eventAddress: e.target.value })}
+                    className="w-full px-4 py-3 rounded-xl bg-ivory-50 border border-champagne-300 focus:border-gold-500 focus:outline-none text-sm text-taupe-900 resize-none"
                   />
-                  <span className="text-[10px] text-taupe-400 block mt-1">Zona Waktu: Asia/Makassar (WITA)</span>
-                </div>
-              </div>
-
-              {/* Interactive Public Availability Calendar */}
-              <div className="space-y-2">
-                <span className="text-xs font-bold uppercase tracking-wider text-taupe-700 block">
-                  Pilih Langsung dari Kalender Ketersediaan:
-                </span>
-                <PublicAvailabilityCalendar
-                  selectedDate={formData.eventDate}
-                  minBookingDays={minBookingDays}
-                  onSelectDate={(dateStr) => setFormData({ ...formData, eventDate: dateStr })}
-                />
-              </div>
-
-              <div>
-                <label className="text-xs font-bold uppercase tracking-wider text-taupe-700 block mb-1.5">
-                  Alamat Lengkap Lokasi Acara *
-                </label>
-                <textarea
-                  required
-                  rows={3}
-                  placeholder="Jl. / Nama Gedung / Perumahan / No. Rumah, RT/RW, Kelurahan, Kecamatan"
-                  value={formData.eventAddress}
-                  onChange={(e) => setFormData({ ...formData, eventAddress: e.target.value })}
-                  className="w-full px-4 py-3 rounded-xl bg-ivory-50 border border-champagne-300 focus:border-gold-500 focus:outline-none text-sm text-taupe-900 resize-none"
-                />
-                <span className="text-[11px] text-taupe-400 block mt-1">
-                  Alamat lengkap akan digunakan admin untuk menghitung perkiraan biaya transportasi.
-                </span>
-              </div>
-
-              <div className="space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <label className="text-xs font-bold uppercase tracking-wider text-taupe-700 flex items-center gap-1.5">
-                    <MapPin className="w-3.5 h-3.5 text-gold-600" />
-                    <span>Pin Titik Lokasi di Peta (Opsional — Penguat Alamat)</span>
-                  </label>
-                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-champagne-100 text-taupe-600 font-medium">
-                    Membantu Akurasi Rute &amp; Transport
+                  <span className="text-[11px] text-taupe-400 block mt-1">
+                    Alamat lengkap akan digunakan admin untuk menghitung perkiraan biaya transportasi.
                   </span>
                 </div>
-                <LocationPickerMap
-                  lat={formData.eventLat}
-                  lng={formData.eventLng}
-                  mapUrl={formData.locationMapUrl}
-                  onChange={({ lat, lng, mapUrl }) =>
-                    setFormData((prev) => ({
-                      ...prev,
-                      eventLat: lat,
-                      eventLng: lng,
-                      locationMapUrl: mapUrl !== undefined ? mapUrl : prev.locationMapUrl,
-                    }))
-                  }
-                  heightClassName="h-56 sm:h-64"
-                  helperText="Klik peta atau tekan 'Gunakan Lokasi Saat Ini' jika Anda sedang berada di lokasi acara (tidak wajib)."
-                />
-              </div>
 
-              <div>
-                <label className="text-xs font-bold uppercase tracking-wider text-taupe-700 block mb-1.5">
-                  Catatan Tambahan Mengenai Acara (Opsional)
-                </label>
-                <input
-                  type="text"
-                  placeholder="e.g. Acara adat dimulai pukul 19.00 WITA, pengerjaan henna diharapkan selesai sebelum sore."
-                  value={formData.eventNotes}
-                  onChange={(e) => setFormData({ ...formData, eventNotes: e.target.value })}
-                  className="w-full px-4 py-3 rounded-xl bg-ivory-50 border border-champagne-300 focus:border-gold-500 focus:outline-none text-sm text-taupe-900"
-                />
-              </div>
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label className="text-xs font-bold uppercase tracking-wider text-taupe-700 flex items-center gap-1.5">
+                      <MapPin className="w-3.5 h-3.5 text-gold-600" />
+                      <span>Pin Titik Lokasi di Peta (Opsional — Penguat Alamat)</span>
+                    </label>
+                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-champagne-100 text-taupe-600 font-medium">
+                      Membantu Akurasi Rute &amp; Transport
+                    </span>
+                  </div>
+                  <LocationPickerMap
+                    lat={formData.eventLat}
+                    lng={formData.eventLng}
+                    mapUrl={formData.locationMapUrl}
+                    onChange={({ lat, lng, mapUrl }) =>
+                      setFormData((prev) => ({
+                        ...prev,
+                        eventLat: lat,
+                        eventLng: lng,
+                        locationMapUrl: mapUrl !== undefined ? mapUrl : prev.locationMapUrl,
+                      }))
+                    }
+                    heightClassName="h-56 sm:h-64"
+                    helperText="Klik peta atau tekan 'Gunakan Lokasi Saat Ini' jika Anda sedang berada di lokasi acara (tidak wajib)."
+                  />
+                </div>
+
+                <div>
+                  <label className="text-xs font-bold uppercase tracking-wider text-taupe-700 block mb-1.5">
+                    Catatan Tambahan Mengenai Acara (Opsional)
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Acara adat dimulai pukul 19.00 WITA, pengerjaan henna diharapkan selesai sebelum sore."
+                    value={formData.eventNotes}
+                    onChange={(e) => setFormData({ ...formData, eventNotes: e.target.value })}
+                    className="w-full px-4 py-3 rounded-xl bg-ivory-50 border border-champagne-300 focus:border-gold-500 focus:outline-none text-sm text-taupe-900"
+                  />
+                </div>
               </div>
             </motion.div>
           )}

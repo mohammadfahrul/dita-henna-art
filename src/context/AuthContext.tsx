@@ -31,11 +31,25 @@ export interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-// Preset Demo Admin Profiles for Offline / Preview / Testing
+// Preset Demo Admin Profiles for Offline / Local Dev Testing only
+const DEMO_DEV_PASSWORDS: Record<RoleName, string> = import.meta.env.DEV
+  ? {
+      SUPER_ADMIN: 'admin123',
+      ADMIN_BOOKING: 'booking123',
+      ADMIN_FINANCE: 'finance123',
+      ADMIN_CONTENT: 'content123',
+    }
+  : {
+      SUPER_ADMIN: '',
+      ADMIN_BOOKING: '',
+      ADMIN_FINANCE: '',
+      ADMIN_CONTENT: '',
+    };
+
 export const DEMO_ACCOUNTS: Record<RoleName, { profile: Profile; email: string; password: string; permissions: string[] }> = {
   SUPER_ADMIN: {
     email: 'admin@ditahenna.art',
-    password: 'admin123',
+    password: DEMO_DEV_PASSWORDS.SUPER_ADMIN,
     profile: {
       id: '00000000-0000-0000-0000-000000000001',
       email: 'admin@ditahenna.art',
@@ -66,7 +80,7 @@ export const DEMO_ACCOUNTS: Record<RoleName, { profile: Profile; email: string; 
   },
   ADMIN_BOOKING: {
     email: 'booking@ditahenna.art',
-    password: 'booking123',
+    password: DEMO_DEV_PASSWORDS.ADMIN_BOOKING,
     profile: {
       id: '00000000-0000-0000-0000-000000000002',
       email: 'booking@ditahenna.art',
@@ -89,7 +103,7 @@ export const DEMO_ACCOUNTS: Record<RoleName, { profile: Profile; email: string; 
   },
   ADMIN_FINANCE: {
     email: 'finance@ditahenna.art',
-    password: 'finance123',
+    password: DEMO_DEV_PASSWORDS.ADMIN_FINANCE,
     profile: {
       id: '00000000-0000-0000-0000-000000000003',
       email: 'finance@ditahenna.art',
@@ -109,7 +123,7 @@ export const DEMO_ACCOUNTS: Record<RoleName, { profile: Profile; email: string; 
   },
   ADMIN_CONTENT: {
     email: 'content@ditahenna.art',
-    password: 'content123',
+    password: DEMO_DEV_PASSWORDS.ADMIN_CONTENT,
     profile: {
       id: '00000000-0000-0000-0000-000000000004',
       email: 'content@ditahenna.art',
@@ -187,7 +201,47 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     let mounted = true;
 
     const initializeAuth = async () => {
-      // 1. Check local session storage first
+      // 1. When Supabase is configured, ALWAYS verify real Supabase Auth session first
+      if (isSupabaseConfigured) {
+        try {
+          const { data: { session }, error } = await supabase.auth.getSession();
+          if (error) throw error;
+
+          if (session?.user && mounted) {
+            const profRes = await fetchUserProfile(session.user.id, session.user.email);
+            if (!profRes.ok && mounted) {
+              localStorage.removeItem(STORAGE_KEY);
+              setUser(null);
+              setProfile(null);
+              setRole(null);
+              setPermissions([]);
+            }
+          } else if (mounted) {
+            // Clear any forged or stale localStorage session if no valid Supabase session exists
+            localStorage.removeItem(STORAGE_KEY);
+            setUser(null);
+            setProfile(null);
+            setRole(null);
+            setPermissions([]);
+          }
+        } catch (err) {
+          console.warn('Supabase auth session check failed:', err);
+          if (mounted) {
+            localStorage.removeItem(STORAGE_KEY);
+            setUser(null);
+            setProfile(null);
+            setRole(null);
+            setPermissions([]);
+          }
+        } finally {
+          if (mounted) {
+            setIsLoading(false);
+          }
+        }
+        return;
+      }
+
+      // 2. Offline / non-Supabase fallback only
       const savedSession = localStorage.getItem(STORAGE_KEY);
       if (savedSession) {
         try {
@@ -197,27 +251,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             setProfile(parsed.profile);
             setRole(parsed.role);
             setPermissions(parsed.permissions || []);
-            if (!isSupabaseConfigured) {
-              setIsLoading(false);
-              return;
-            }
           }
         } catch {
           localStorage.removeItem(STORAGE_KEY);
-        }
-      }
-
-      // 2. If Supabase is configured, check real session
-      if (isSupabaseConfigured) {
-        try {
-          const { data: { session }, error } = await supabase.auth.getSession();
-          if (error) throw error;
-
-          if (session?.user && mounted) {
-            await fetchUserProfile(session.user.id, session.user.email);
-          }
-        } catch (err) {
-          console.warn('Supabase auth session check failed, falling back:', err);
         }
       }
 
@@ -409,37 +445,43 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
       }
 
-      // 2. Demo accounts validation (offline / fallback mode, honoring local credential overrides)
-      const matchedRole = (Object.keys(DEMO_ACCOUNTS) as RoleName[]).find((roleKey) => {
-        const eff = getEffectiveDemoAccount(roleKey);
-        return eff.email.toLowerCase() === email.trim().toLowerCase() && eff.password === password;
-      });
+      // 2. Demo accounts validation (ONLY when Supabase is not configured & in dev mode)
+      if (!isSupabaseConfigured && import.meta.env.DEV) {
+        const matchedRole = (Object.keys(DEMO_ACCOUNTS) as RoleName[]).find((roleKey) => {
+          const eff = getEffectiveDemoAccount(roleKey);
+          return (
+            Boolean(eff.password) &&
+            eff.email.toLowerCase() === email.trim().toLowerCase() &&
+            eff.password === password
+          );
+        });
 
-      if (matchedRole) {
-        const targetRoleName = matchedRole;
-        const accountData = getEffectiveDemoAccount(targetRoleName);
-        const savedAvatar = getSavedAccountAvatar(accountData.profile.email);
-        const resolvedProfile: Profile = {
-          ...accountData.profile,
-          ...(savedAvatar.avatar_url ? { avatar_url: savedAvatar.avatar_url } : {}),
-          ...(savedAvatar.avatar_frame ? { avatar_frame: savedAvatar.avatar_frame } : {}),
-        };
+        if (matchedRole) {
+          const targetRoleName = matchedRole;
+          const accountData = getEffectiveDemoAccount(targetRoleName);
+          const savedAvatar = getSavedAccountAvatar(accountData.profile.email);
+          const resolvedProfile: Profile = {
+            ...accountData.profile,
+            ...(savedAvatar.avatar_url ? { avatar_url: savedAvatar.avatar_url } : {}),
+            ...(savedAvatar.avatar_frame ? { avatar_frame: savedAvatar.avatar_frame } : {}),
+          };
 
-        setUser({ id: resolvedProfile.id, email: resolvedProfile.email });
-        setProfile(resolvedProfile);
-        setRole(targetRoleName);
-        setPermissions(accountData.permissions);
+          setUser({ id: resolvedProfile.id, email: resolvedProfile.email });
+          setProfile(resolvedProfile);
+          setRole(targetRoleName);
+          setPermissions(accountData.permissions);
 
-        localStorage.setItem(
-          STORAGE_KEY,
-          JSON.stringify({
-            profile: resolvedProfile,
-            role: targetRoleName,
-            permissions: accountData.permissions,
-          })
-        );
+          localStorage.setItem(
+            STORAGE_KEY,
+            JSON.stringify({
+              profile: resolvedProfile,
+              role: targetRoleName,
+              permissions: accountData.permissions,
+            })
+          );
 
-        return { success: true };
+          return { success: true };
+        }
       }
 
       return {

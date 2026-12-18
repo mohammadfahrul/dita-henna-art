@@ -10,10 +10,13 @@ import { ScrollWordHeading } from '@/components/common/ScrollWordHeading';
 import { MotionCard } from '@/components/common/MotionCard';
 import { SkeletonCard } from '@/components/common/SkeletonCard';
 
+const PORTFOLIO_PAGE_SIZE = 12;
+
 export const PortfolioPage: React.FC = () => {
   const [items, setItems] = useState<PortfolioItem[]>([]);
   const [categories, setCategories] = useState<string[]>(['All', ...DEFAULT_HENNA_CATEGORIES]);
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
+  const [visibleCount, setVisibleCount] = useState<number>(PORTFOLIO_PAGE_SIZE);
   const [activeItem, setActiveItem] = useState<PortfolioItem | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
@@ -42,6 +45,9 @@ export const PortfolioPage: React.FC = () => {
         item.category?.toLowerCase().includes(selectedCategory.toLowerCase())
       );
 
+  const visibleItems = filteredItems.slice(0, visibleCount);
+  const remainingCount = Math.max(0, filteredItems.length - visibleItems.length);
+
   return (
     <div className="space-y-16 pb-20">
       {/* Header Banner */}
@@ -68,7 +74,10 @@ export const PortfolioPage: React.FC = () => {
             return (
               <button
                 key={cat}
-                onClick={() => setSelectedCategory(cat)}
+                onClick={() => {
+                  setSelectedCategory(cat);
+                  setVisibleCount(PORTFOLIO_PAGE_SIZE);
+                }}
                 className={`relative px-4 sm:px-5 py-2 rounded-full text-xs sm:text-sm font-medium transition-colors duration-200 ${
                   isSelected
                     ? 'text-ivory-50'
@@ -106,45 +115,62 @@ export const PortfolioPage: React.FC = () => {
             </p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            <AnimatePresence mode="popLayout">
-              {filteredItems.map((item, idx) => (
-                <MotionCard
-                  key={item.id}
-                  index={idx}
-                  interactive
-                  enableLayout
-                  onClick={() => setActiveItem(item)}
-                  className="group cursor-pointer rounded-2xl overflow-hidden bg-white shadow-soft border border-champagne-200/80 hover:shadow-soft-lg hover:border-gold-300/80 transition-shadow duration-300 flex flex-col justify-between"
-                >
-                <div className="aspect-[4/5] overflow-hidden relative">
-                  <img
-                    src={item.image_url}
-                    alt={item.title}
-                    className="w-full h-full object-cover transition-transform duration-700"
-                    style={getImageFrameStyle(item.image_frame)}
-                    loading="lazy"
-                  />
-                  <div className="absolute inset-0 bg-taupe-950/40 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center">
-                    <div className="w-12 h-12 rounded-full bg-white/90 text-taupe-900 flex items-center justify-center transform scale-75 group-hover:scale-100 transition-transform duration-300 shadow-soft">
-                      <Eye className="w-5 h-5 text-gold-600" />
+          <>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+              <AnimatePresence mode="popLayout">
+                {visibleItems.map((item, idx) => (
+                  <MotionCard
+                    key={item.id}
+                    index={idx}
+                    interactive
+                    enableLayout
+                    onClick={() => setActiveItem(item)}
+                    className="group cursor-pointer rounded-2xl overflow-hidden bg-white shadow-soft border border-champagne-200/80 hover:shadow-soft-lg hover:border-gold-300/80 transition-shadow duration-300 flex flex-col justify-between"
+                  >
+                  <div className="aspect-[4/5] overflow-hidden relative">
+                    <img
+                      src={item.image_url}
+                      alt={item.title}
+                      className="w-full h-full object-cover transition-transform duration-700"
+                      style={getImageFrameStyle(item.image_frame)}
+                      loading="lazy"
+                      decoding="async"
+                    />
+                    <div className="absolute inset-0 bg-taupe-950/40 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center">
+                      <div className="w-12 h-12 rounded-full bg-white/90 text-taupe-900 flex items-center justify-center transform scale-75 group-hover:scale-100 transition-transform duration-300 shadow-soft">
+                        <Eye className="w-5 h-5 text-gold-600" />
+                      </div>
                     </div>
                   </div>
-                </div>
 
-                <div className="p-4 space-y-1.5">
-                  <span className="badge-gold">{item.category}</span>
-                  <h3 className="font-serif text-base text-taupe-900 font-medium line-clamp-1 group-hover:text-gold-600 transition-colors">
-                    {item.title}
-                  </h3>
-                  <p className="text-xs text-taupe-500 line-clamp-2 font-light">
-                    {item.description}
-                  </p>
-                </div>
-              </MotionCard>
-              ))}
-            </AnimatePresence>
-          </div>
+                  <div className="p-4 space-y-1.5">
+                    <span className="badge-gold">{item.category}</span>
+                    <h3 className="font-serif text-base text-taupe-900 font-medium line-clamp-1 group-hover:text-gold-600 transition-colors">
+                      {item.title}
+                    </h3>
+                    <p className="text-xs text-taupe-500 line-clamp-2 font-light">
+                      {item.description}
+                    </p>
+                  </div>
+                </MotionCard>
+                ))}
+              </AnimatePresence>
+            </div>
+
+            {remainingCount > 0 && (
+              <div className="mt-10 text-center space-y-2">
+                <button
+                  type="button"
+                  onClick={() => setVisibleCount((prev) => prev + PORTFOLIO_PAGE_SIZE)}
+                  className="btn-outline text-xs sm:text-sm px-7 py-3 inline-flex items-center gap-2"
+                >
+                  <span>
+                    Muat Lebih Banyak ({Math.min(PORTFOLIO_PAGE_SIZE, remainingCount)} dari {remainingCount} foto tersisa)
+                  </span>
+                </button>
+              </div>
+            )}
+          </>
         )}
       </section>
 

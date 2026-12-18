@@ -158,7 +158,9 @@ export const settingsService = {
       }
 
       const settingsMap: any = { ...localSettings };
+      const remoteKeys = new Set<string>();
       data.forEach((row) => {
+        remoteKeys.add(row.setting_key);
         if (row.setting_key === 'press_on_nails_penalty' ||
             row.setting_key === 'min_booking_days_notice' ||
             row.setting_key === 'max_reschedule_days_notice' ||
@@ -184,10 +186,12 @@ export const settingsService = {
         }
       });
 
-      // Apply local overrides for keys whose Supabase write was blocked (e.g. demo mode / RLS)
+      // Apply local overrides ONLY for keys not returned by Supabase; clear stale overrides
       const overrides = await readLocalOverrides();
       for (const [k, v] of Object.entries(overrides)) {
-        if (v !== undefined) {
+        if (remoteKeys.has(k)) {
+          writeLocalOverride(k, null).catch(() => {});
+        } else if (v !== undefined) {
           settingsMap[k] = v;
         }
       }
@@ -256,6 +260,10 @@ export const settingsService = {
       }
 
       await writeLocalOverride(key, synced ? null : resolvedValue);
+
+      if (!synced) {
+        throw new Error('Gagal menyinkronkan ke Supabase. Pastikan Anda login sebagai Super Admin dan koneksi stabil.');
+      }
     }
 
     if (!idbSaved && !lsSaved && !synced) {

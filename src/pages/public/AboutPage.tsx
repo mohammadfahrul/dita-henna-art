@@ -17,11 +17,21 @@ export const AboutPage: React.FC = () => {
     };
     loadSettings();
 
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        loadSettings();
+      }
+    };
+
     window.addEventListener('dita-settings-updated', loadSettings);
     window.addEventListener('storage', loadSettings);
+    window.addEventListener('focus', loadSettings);
+    document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
       window.removeEventListener('dita-settings-updated', loadSettings);
       window.removeEventListener('storage', loadSettings);
+      window.removeEventListener('focus', loadSettings);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
     };
   }, []);
 

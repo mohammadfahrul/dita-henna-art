@@ -675,8 +675,10 @@ export const bookingService = {
     newDate: string;
     newTime: string;
     reason: string;
+    whatsappLast4: string;
   }): Promise<{ success: boolean; error?: string }> {
     const cleanCode = params.bookingCode.trim().toUpperCase();
+    const cleanLast4 = params.whatsappLast4.replace(/\D/g, '').slice(-4);
     const summaryText = `Usulan jadwal baru: ${params.newDate} pukul ${params.newTime} WITA. Alasan: ${params.reason.trim()}`;
 
     if (isSupabaseConfigured) {
@@ -686,6 +688,7 @@ export const bookingService = {
           p_new_date: params.newDate,
           p_new_time: params.newTime,
           p_reason: params.reason.trim(),
+          p_whatsapp_last4: cleanLast4,
         });
 
         if (error) {

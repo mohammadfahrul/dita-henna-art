@@ -62,6 +62,7 @@ export async function resolveStorageImageUrl(
       .from(bucketName)
       .upload(filePath, blob, {
         contentType: blob.type || 'image/jpeg',
+        cacheControl: '31536000',
         upsert: false,
       });
 
