@@ -56,6 +56,9 @@ export const BookingDetailPage: React.FC = () => {
   // Status Change Form
   const [selectedStatus, setSelectedStatus] = useState<BookingStatus>('SUBMITTED');
   const [adminNotes, setAdminNotes] = useState('');
+  const [showManualStatus, setShowManualStatus] = useState(false);
+  const [confirmRejectMode, setConfirmRejectMode] = useState(false);
+  const [rejectReasonInput, setRejectReasonInput] = useState('');
   const [transportCostInput, setTransportCostInput] = useState<number>(0);
   const [selectedBaseKey, setSelectedBaseKey] = useState<'1' | '2' | ''>('');
   const [isSavingTransport, setIsSavingTransport] = useState(false);
@@ -135,6 +138,41 @@ export const BookingDetailPage: React.FC = () => {
     }
   };
 
+  const STATUS_LABELS_ID: Record<string, string> = {
+    SUBMITTED: 'Permintaan Baru (Diajukan)',
+    UNDER_REVIEW: 'Sedang Ditinjau Admin',
+    APPROVED: 'Disetujui — Menunggu Pembayaran DP',
+    DP_VERIFICATION: 'Verifikasi Bukti DP',
+    CONFIRMED: 'Terkonfirmasi Resmi (Jadwal Dikunci)',
+    COMPLETED: 'Acara Selesai',
+    REJECTED: 'Permintaan Ditolak',
+    CANCELLED: 'Dibatalkan',
+    RESCHEDULE_REQUESTED: 'Pengajuan Ubah Jadwal',
+    RESCHEDULE_APPROVED: 'Jadwal Baru Disetujui',
+    RESCHEDULE_REJECTED: 'Jadwal Baru Ditolak',
+  };
+
+  const handleQuickStatus = async (nextStatus: BookingStatus, defaultNote: string) => {
+    if (!booking) return;
+    setIsUpdating(true);
+    try {
+      const noteToSave = adminNotes.trim() || defaultNote;
+      const ok = await bookingService.updateStatus(booking.booking_code, nextStatus, noteToSave);
+      if (ok) {
+        success(`Status booking otomatis diperbarui menjadi: ${STATUS_LABELS_ID[nextStatus] || nextStatus}`);
+        setConfirmRejectMode(false);
+        setRejectReasonInput('');
+        await loadBookingDetail(booking.booking_code);
+      } else {
+        toastError('Gagal memperbarui status booking ke server.');
+      }
+    } catch {
+      toastError('Terjadi kesalahan saat menyimpan perubahan status.');
+    } finally {
+      setIsUpdating(false);
+    }
+  };
+
   const handleStatusChangeSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!booking) return;
@@ -148,10 +186,11 @@ export const BookingDetailPage: React.FC = () => {
       );
 
       if (ok) {
-        success(`Status booking berhasil diubah ke ${selectedStatus}`);
+        success(`Status booking berhasil diubah ke ${STATUS_LABELS_ID[selectedStatus] || selectedStatus}`);
+        setShowManualStatus(false);
         await loadBookingDetail(booking.booking_code);
       } else {
-        toastError('Gagal memperbarui status booking.');
+        toastError('Gagal memperbarui status booking ke server.');
       }
     } catch {
       toastError('Terjadi kesalahan saat menyimpan perubahan status.');
@@ -719,61 +758,266 @@ export const BookingDetailPage: React.FC = () => {
         {/* Right Column (1 span): Status Manager & History */}
         <div className="space-y-6">
           {/* Status Update Form */}
-          <div className="bg-white p-6 rounded-3xl border border-champagne-300 shadow-soft space-y-4">
-            <h3 className="font-serif text-base font-semibold text-taupe-900 flex items-center gap-2">
-              <Save className="w-4 h-4 text-gold-600" />
-              <span>Kelola Status Booking</span>
-            </h3>
-
-            <form onSubmit={handleStatusChangeSubmit} className="space-y-4 text-xs">
-              <div>
-                <label className="font-semibold text-taupe-700 block mb-1.5 uppercase tracking-wider text-[11px]">
-                  Ubah Status Menjadi:
-                </label>
-                <select
-                  value={selectedStatus}
-                  onChange={(e) => setSelectedStatus(e.target.value as BookingStatus)}
-                  className="w-full p-2.5 rounded-xl border border-champagne-300 focus:border-gold-500 focus:outline-none bg-white text-taupe-900 font-medium"
-                >
-                  <option value="SUBMITTED">SUBMITTED (Permintaan Baru)</option>
-                  <option value="UNDER_REVIEW">UNDER_REVIEW (Sedang Ditinjau)</option>
-                  <option value="APPROVED">APPROVED (Disetujui - Menunggu DP)</option>
-                  <option value="DP_VERIFICATION">DP_VERIFICATION (Verifikasi Bukti DP)</option>
-                  <option value="CONFIRMED">CONFIRMED (Terkonfirmasi Resmi)</option>
-                  <option value="COMPLETED">COMPLETED (Acara Selesai)</option>
-                  <option value="REJECTED">REJECTED (Tolak Permintaan)</option>
-                  <option value="CANCELLED">CANCELLED (Dibatalkan)</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="font-semibold text-taupe-700 block mb-1.5 uppercase tracking-wider text-[11px]">
-                  Catatan Admin / Alasan Perubahan:
-                </label>
-                <textarea
-                  rows={4}
-                  value={adminNotes}
-                  onChange={(e) => setAdminNotes(e.target.value)}
-                  placeholder="Contoh: Jadwal telah disetujui, menunggu bukti transfer DP 50% atau informasi teknis..."
-                  className="w-full p-3 rounded-xl border border-champagne-300 focus:border-gold-500 focus:outline-none text-taupe-900 text-xs"
-                />
-              </div>
-
+          <div className="bg-white p-6 rounded-3xl border border-champagne-300 shadow-soft space-y-5">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="font-serif text-base font-semibold text-taupe-900 flex items-center gap-2">
+                <Save className="w-4 h-4 text-gold-600" />
+                <span>Kelola Status Booking</span>
+              </h3>
               <button
-                type="submit"
-                disabled={isUpdating}
-                className="w-full btn-gold text-xs py-3 flex items-center justify-center gap-2 disabled:opacity-50"
+                type="button"
+                onClick={() => setShowManualStatus(!showManualStatus)}
+                className="text-[11px] font-semibold text-gold-700 hover:text-taupe-900 underline"
               >
-                {isUpdating ? (
-                  <span>Menyimpan Perubahan...</span>
-                ) : (
-                  <>
-                    <Save className="w-3.5 h-3.5" />
-                    <span>Simpan Status Baru</span>
-                  </>
-                )}
+                {showManualStatus ? 'Tutup Mode Manual' : 'Ubah Status Manual'}
               </button>
-            </form>
+            </div>
+
+            {/* 5-Step Linear Progress Stepper */}
+            {(() => {
+              const flowSteps = [
+                { key: 'SUBMITTED', label: 'Pengajuan' },
+                { key: 'APPROVED', label: 'Disetujui' },
+                { key: 'DP_VERIFICATION', label: 'Cek DP' },
+                { key: 'CONFIRMED', label: 'Terkunci' },
+                { key: 'COMPLETED', label: 'Selesai' },
+              ];
+              const stepIdxMap: Record<string, number> = {
+                SUBMITTED: 0,
+                UNDER_REVIEW: 0,
+                APPROVED: 1,
+                DP_VERIFICATION: 2,
+                CONFIRMED: 3,
+                RESCHEDULE_REQUESTED: 3,
+                RESCHEDULE_APPROVED: 3,
+                COMPLETED: 4,
+              };
+              const activeIdx = stepIdxMap[booking.status] ?? -1;
+              return (
+                <div className="grid grid-cols-5 gap-1 pt-1 pb-2 border-b border-champagne-100 text-center">
+                  {flowSteps.map((st, idx) => {
+                    const done = activeIdx > idx;
+                    const current = activeIdx === idx;
+                    return (
+                      <div key={st.key} className="flex flex-col items-center gap-1">
+                        <div
+                          className={`w-6 h-6 rounded-full text-[10px] font-bold flex items-center justify-center ${
+                            done
+                              ? 'bg-emerald-500 text-white'
+                              : current
+                              ? 'bg-taupe-900 text-gold-300 ring-2 ring-gold-300'
+                              : 'bg-champagne-100 text-taupe-400'
+                          }`}
+                        >
+                          {done ? '✓' : idx + 1}
+                        </div>
+                        <span
+                          className={`text-[9px] leading-tight ${
+                            current ? 'font-bold text-taupe-900' : 'text-taupe-500'
+                          }`}
+                        >
+                          {st.label}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              );
+            })()}
+
+            {/* Smart Next-Step 1-Click Actions */}
+            <div className="space-y-3 text-xs">
+              {(booking.status === 'SUBMITTED' || booking.status === 'UNDER_REVIEW') && (
+                <div className="space-y-2.5">
+                  <p className="text-[11px] text-taupe-600 leading-relaxed">
+                    Tinjau jadwal &amp; lokasi acara. Jika slot tersedia, klik tombol di bawah untuk langsung menyetujui dan membuka menu upload DP bagi klien.
+                  </p>
+                  <button
+                    type="button"
+                    disabled={isUpdating}
+                    onClick={() =>
+                      handleQuickStatus(
+                        'APPROVED',
+                        'Jadwal disetujui oleh admin. Silakan lakukan transfer DP 50% dan unggah bukti pembayarannya.'
+                      )
+                    }
+                    className="w-full btn-gold py-3 text-xs font-semibold flex items-center justify-center gap-2 disabled:opacity-50"
+                  >
+                    <CheckCircle2 className="w-4 h-4" />
+                    <span>{isUpdating ? 'Memproses...' : 'Terima & Minta DP 50%'}</span>
+                  </button>
+
+                  {!confirmRejectMode ? (
+                    <button
+                      type="button"
+                      disabled={isUpdating}
+                      onClick={() => setConfirmRejectMode(true)}
+                      className="w-full py-2.5 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 font-semibold transition-colors"
+                    >
+                      Tolak Permintaan
+                    </button>
+                  ) : (
+                    <div className="p-3 rounded-2xl bg-rose-50 border border-rose-200 space-y-2">
+                      <textarea
+                        rows={2}
+                        value={rejectReasonInput}
+                        onChange={(e) => setRejectReasonInput(e.target.value)}
+                        placeholder="Tuliskan alasan penolakan (mis. jadwal sudah penuh)..."
+                        className="w-full p-2.5 rounded-xl bg-white border border-rose-300 text-xs text-taupe-900 focus:outline-none"
+                      />
+                      <div className="flex items-center justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setConfirmRejectMode(false)}
+                          className="px-3 py-1.5 text-taupe-600 hover:bg-white rounded-lg"
+                        >
+                          Batal
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isUpdating || !rejectReasonInput.trim()}
+                          onClick={() =>
+                            handleQuickStatus('REJECTED', rejectReasonInput.trim())
+                          }
+                          className="px-3.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold disabled:opacity-50"
+                        >
+                          Konfirmasi Tolak
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {booking.status === 'APPROVED' && (
+                <div className="space-y-2.5">
+                  <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-900">
+                    Booking sudah <strong>Disetujui</strong>. Menunggu klien mengunggah bukti transfer DP 50%.
+                  </div>
+                  <button
+                    type="button"
+                    disabled={isUpdating}
+                    onClick={() =>
+                      handleQuickStatus(
+                        'CONFIRMED',
+                        'DP 50% telah diterima dan diverifikasi. Jadwal acara resmi dikunci.'
+                      )
+                    }
+                    className="w-full btn-gold py-2.5 text-xs font-semibold flex items-center justify-center gap-2 disabled:opacity-50"
+                  >
+                    <CheckCircle2 className="w-4 h-4" />
+                    <span>{isUpdating ? 'Memproses...' : 'Konfirmasi DP & Kunci Jadwal'}</span>
+                  </button>
+                </div>
+              )}
+
+              {booking.status === 'DP_VERIFICATION' && (
+                <div className="space-y-2.5">
+                  <div className="p-3 rounded-xl bg-purple-50 border border-purple-200 text-[11px] text-purple-900">
+                    Klien sudah mengirim bukti transfer DP. Periksa di menu{' '}
+                    <Link to="/admin/payments" className="underline font-semibold">
+                      Pembayaran &amp; DP
+                    </Link>{' '}
+                    atau langsung konfirmasi di bawah jika dana sudah masuk.
+                  </div>
+                  <button
+                    type="button"
+                    disabled={isUpdating}
+                    onClick={() =>
+                      handleQuickStatus(
+                        'CONFIRMED',
+                        'Bukti transfer DP 50% valid dan dana telah masuk. Jadwal resmi dikunci.'
+                      )
+                    }
+                    className="w-full btn-gold py-3 text-xs font-semibold flex items-center justify-center gap-2 disabled:opacity-50"
+                  >
+                    <CheckCircle2 className="w-4 h-4" />
+                    <span>{isUpdating ? 'Memproses...' : 'Verifikasi & Kunci Jadwal'}</span>
+                  </button>
+                </div>
+              )}
+
+              {booking.status === 'CONFIRMED' && (
+                <div className="space-y-2.5">
+                  <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-900">
+                    Jadwal sudah <strong>Terkonfirmasi Resmi</strong>. Jika acara telah selesai dilaksanakan, klik tombol di bawah.
+                  </div>
+                  <button
+                    type="button"
+                    disabled={isUpdating}
+                    onClick={() =>
+                      handleQuickStatus(
+                        'COMPLETED',
+                        'Pengerjaan henna & pelunasan acara telah selesai dilaksanakan.'
+                      )
+                    }
+                    className="w-full btn-primary py-2.5 text-xs font-semibold flex items-center justify-center gap-2 disabled:opacity-50"
+                  >
+                    <CheckCircle2 className="w-4 h-4" />
+                    <span>{isUpdating ? 'Memproses...' : 'Tandai Acara Selesai'}</span>
+                  </button>
+                </div>
+              )}
+
+              {(booking.status === 'COMPLETED' || booking.status === 'REJECTED' || booking.status === 'CANCELLED') && (
+                <div className="p-3 rounded-xl bg-champagne-50 border border-champagne-200 text-[11px] text-taupe-700">
+                  Status saat ini: <strong>{STATUS_LABELS_ID[booking.status] || booking.status}</strong>. Gunakan <em>Ubah Status Manual</em> di kanan atas jika perlu penyesuaian.
+                </div>
+              )}
+            </div>
+
+            {/* Manual Status Override Form (Indonesian Dropdown) */}
+            {showManualStatus && (
+              <form onSubmit={handleStatusChangeSubmit} className="space-y-4 text-xs pt-4 border-t border-champagne-200">
+                <div>
+                  <label className="font-semibold text-taupe-700 block mb-1.5 uppercase tracking-wider text-[11px]">
+                    Ubah Status Menjadi:
+                  </label>
+                  <select
+                    value={selectedStatus}
+                    onChange={(e) => setSelectedStatus(e.target.value as BookingStatus)}
+                    className="w-full p-2.5 rounded-xl border border-champagne-300 focus:border-gold-500 focus:outline-none bg-white text-taupe-900 font-medium"
+                  >
+                    <option value="SUBMITTED">Permintaan Baru (Diajukan)</option>
+                    <option value="UNDER_REVIEW">Sedang Ditinjau Admin</option>
+                    <option value="APPROVED">Disetujui — Menunggu Pembayaran DP</option>
+                    <option value="DP_VERIFICATION">Verifikasi Bukti DP</option>
+                    <option value="CONFIRMED">Terkonfirmasi Resmi (Jadwal Dikunci)</option>
+                    <option value="COMPLETED">Acara Selesai</option>
+                    <option value="REJECTED">Permintaan Ditolak</option>
+                    <option value="CANCELLED">Dibatalkan</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="font-semibold text-taupe-700 block mb-1.5 uppercase tracking-wider text-[11px]">
+                    Catatan Admin / Alasan Perubahan:
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={adminNotes}
+                    onChange={(e) => setAdminNotes(e.target.value)}
+                    placeholder="Contoh: Jadwal telah disetujui, menunggu bukti transfer DP 50%..."
+                    className="w-full p-3 rounded-xl border border-champagne-300 focus:border-gold-500 focus:outline-none text-taupe-900 text-xs"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={isUpdating}
+                  className="w-full btn-gold text-xs py-3 flex items-center justify-center gap-2 disabled:opacity-50"
+                >
+                  {isUpdating ? (
+                    <span>Menyimpan Perubahan...</span>
+                  ) : (
+                    <>
+                      <Save className="w-3.5 h-3.5" />
+                      <span>Simpan Status Manual</span>
+                    </>
+                  )}
+                </button>
+              </form>
+            )}
           </div>
 
           {/* Reschedule Request Approval Card */}
