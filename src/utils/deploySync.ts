@@ -67,6 +67,72 @@ export async function clearLocalTestOperationalData(): Promise<void> {
   ]);
 }
 
+async function clearBucketFiles(bucketId: string): Promise<void> {
+  try {
+    const { data: files, error } = await supabase.storage.from(bucketId).list('', { limit: 500 });
+    if (error || !files || files.length === 0) return;
+
+    const paths: string[] = [];
+    for (const item of files) {
+      if (item.id) {
+        paths.push(item.name);
+      } else {
+        // Folder (e.g. subfolder inside bucket)
+        const { data: subFiles } = await supabase.storage.from(bucketId).list(item.name, { limit: 500 });
+        if (subFiles) {
+          for (const sf of subFiles) {
+            if (sf.id) paths.push(`${item.name}/${sf.name}`);
+          }
+        }
+      }
+    }
+
+    if (paths.length > 0) {
+      await supabase.storage.from(bucketId).remove(paths);
+    }
+  } catch {
+    // ignore storage cleanup errors
+  }
+}
+
+/**
+ * Menghapus seluruh data booking/pembayaran/pelanggan/notifikasi uji coba
+ * baik di Supabase maupun di cache lokal perangkat, TANPA menghapus
+ * portofolio, paket, layanan tambahan, ulasan, akun admin, atau pengaturan sistem.
+ */
+export async function clearAllTestOperationalData(): Promise<void> {
+  if (isSupabaseConfigured) {
+    const tablesInOrder = [
+      'payments',
+      'booking_addons',
+      'booking_attachments',
+      'booking_status_history',
+      'booking_entitlements',
+      'bookings',
+      'customers',
+      'notifications',
+    ] as const;
+
+    for (const table of tablesInOrder) {
+      const { error } = await supabase.from(table).delete().not('id', 'is', null);
+      if (error) {
+        throw new Error(`Gagal membersihkan tabel ${table}: ${error.message}`);
+      }
+    }
+
+    await Promise.all([
+      clearBucketFiles('payment-proofs'),
+      clearBucketFiles('design-references'),
+    ]);
+  }
+
+  await clearLocalTestOperationalData();
+
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('dita-notifications-updated'));
+  }
+}
+
 /**
  * Mengekspor seluruh gambar portofolio, galeri, paket, layanan tambahan,
  * kategori, dan pengaturan sistem (tanpa data client/booking test).

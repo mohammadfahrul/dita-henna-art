@@ -32,7 +32,7 @@ import {
   EyeOff,
 } from 'lucide-react';
 import {
-  clearLocalTestOperationalData,
+  clearAllTestOperationalData,
   exportProductionConfigBundle,
   importProductionConfigBundle,
   syncLocalConfigToSupabase,
@@ -1305,19 +1305,23 @@ export const SystemSettingsPage: React.FC = () => {
                       1. Kosongkan Daftar Client, Booking, Pembayaran &amp; Tanggal Test
                     </strong>
                     <p className="text-[11px] text-rose-800 leading-relaxed">
-                      Menghapus data uji coba lokal (daftar client, booking, bukti DP test, blok tanggal kalender, dan notifikasi) tanpa menghapus foto portofolio, paket, dan pengaturan sistem.
+                      Menghapus seluruh data riwayat booking, pelanggan, bukti DP, dan notifikasi uji coba di <strong>database Supabase &amp; perangkat lokal</strong> tanpa menghapus foto portofolio, paket, ulasan, akun admin, dan pengaturan sistem.
                     </p>
                   </div>
                   <button
                     type="button"
                     disabled={isClearingTest}
                     onClick={async () => {
+                      const confirmed = window.confirm(
+                        'Yakin ingin mengosongkan seluruh data booking, pembayaran DP, pelanggan, dan notifikasi uji coba dari Supabase & lokal? (Portofolio, paket, dan pengaturan sistem tetap aman.)'
+                      );
+                      if (!confirmed) return;
                       setIsClearingTest(true);
                       try {
-                        await clearLocalTestOperationalData();
-                        success('Seluruh data client/booking/tanggal test lokal berhasil dikosongkan. Portofolio & pengaturan tetap aman.');
-                      } catch {
-                        toastError('Gagal membersihkan data uji coba.');
+                        await clearAllTestOperationalData();
+                        success('Seluruh data booking & transaksi uji coba berhasil dikosongkan dari Supabase & lokal. Portofolio, paket & pengaturan tetap aman.');
+                      } catch (err: any) {
+                        toastError(err?.message || 'Gagal membersihkan data uji coba.');
                       } finally {
                         setIsClearingTest(false);
                       }
