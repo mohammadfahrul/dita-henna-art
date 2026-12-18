@@ -197,29 +197,45 @@ export const bookingService = {
         });
 
         if (dbError) {
-          console.warn('Supabase direct insert notice:', dbError);
+          console.error('Supabase direct insert error:', dbError);
+          throw new Error(`Gagal menyimpan booking ke server: ${dbError.message}`);
         } else {
-          // Resolve inserted booking UUID via SECURITY DEFINER RPC to attach design references
-          if (resolvedAttachments.length > 0) {
+          // Resolve inserted booking UUID via SECURITY DEFINER RPC to attach addons & design references
+          const hasAddons = Array.isArray(bookingData.addons) && bookingData.addons.length > 0;
+          if (resolvedAttachments.length > 0 || hasAddons) {
             try {
               const { data: rpcBooking } = await supabase.rpc('get_booking_status_by_code', {
                 p_code: bookingCode,
               });
               if (rpcBooking?.id) {
-                const attachmentRows = resolvedAttachments
-                  .filter((a: any) => a.file_url || a.url)
-                  .map((a: any) => ({
+                if (hasAddons) {
+                  const addonRows = bookingData.addons.map((a: any) => ({
                     booking_id: rpcBooking.id,
-                    attachment_type: 'DESIGN_REFERENCE',
-                    file_url: a.file_url || a.url,
-                    file_name: a.file_name || a.name || 'referensi-desain.jpg',
+                    service_id: a.service_id,
+                    service_name_snapshot: a.service_name,
+                    price_per_unit_snapshot: a.unit_price,
+                    quantity: a.quantity,
+                    subtotal: a.total_price,
                   }));
-                if (attachmentRows.length > 0) {
-                  await supabase.from('booking_attachments').insert(attachmentRows);
+                  await supabase.from('booking_addons').insert(addonRows);
+                }
+
+                if (resolvedAttachments.length > 0) {
+                  const attachmentRows = resolvedAttachments
+                    .filter((a: any) => a.file_url || a.url)
+                    .map((a: any) => ({
+                      booking_id: rpcBooking.id,
+                      attachment_type: 'DESIGN_REFERENCE',
+                      file_url: a.file_url || a.url,
+                      file_name: a.file_name || a.name || 'referensi-desain.jpg',
+                    }));
+                  if (attachmentRows.length > 0) {
+                    await supabase.from('booking_attachments').insert(attachmentRows);
+                  }
                 }
               }
             } catch {
-              // ignore attachment insert failure
+              // ignore secondary attachment/addon insert warning
             }
           }
 
@@ -234,7 +250,8 @@ export const bookingService = {
           );
         }
       } catch (err: any) {
-        console.warn('Supabase booking service notice:', err);
+        console.error('Supabase booking service error:', err);
+        throw err;
       }
     }
 

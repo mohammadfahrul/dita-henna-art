@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { Profile, RoleName, ImageFrameConfig } from '@/types/database.types';
 import { supabase, isSupabaseConfigured } from '@/services/supabase';
+import { resolveStorageImageUrl } from '@/utils/imageUpload';
 
 export interface AuthUser {
   id: string;
@@ -196,8 +197,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             setProfile(parsed.profile);
             setRole(parsed.role);
             setPermissions(parsed.permissions || []);
-            setIsLoading(false);
-            return;
+            if (!isSupabaseConfigured) {
+              setIsLoading(false);
+              return;
+            }
           }
         } catch {
           localStorage.removeItem(STORAGE_KEY);
@@ -518,9 +521,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
    */
   const updateProfileAvatar = async (avatarUrl: string, avatarFrame?: ImageFrameConfig) => {
     if (!profile) return;
+
+    const resolvedAvatarUrl = avatarUrl.startsWith('data:')
+      ? await resolveStorageImageUrl(avatarUrl, 'avatars')
+      : avatarUrl;
+
     const updatedProfile: Profile = {
       ...profile,
-      avatar_url: avatarUrl,
+      avatar_url: resolvedAvatarUrl,
       ...(avatarFrame ? { avatar_frame: avatarFrame } : {}),
       updated_at: new Date().toISOString(),
     };
@@ -530,7 +538,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       const map = JSON.parse(localStorage.getItem(AVATARS_STORAGE_KEY) || '{}');
       map[profile.email.toLowerCase()] = {
-        avatar_url: avatarUrl,
+        avatar_url: resolvedAvatarUrl,
         ...(avatarFrame ? { avatar_frame: avatarFrame } : {}),
       };
       localStorage.setItem(AVATARS_STORAGE_KEY, JSON.stringify(map));
@@ -561,7 +569,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           a.id === profile.id || a.email === profile.email
             ? {
                 ...a,
-                avatar_url: avatarUrl,
+                avatar_url: resolvedAvatarUrl,
                 ...(avatarFrame ? { avatar_frame: avatarFrame } : {}),
                 updated_at: new Date().toISOString(),
               }
@@ -577,7 +585,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       try {
         await supabase
           .from('profiles')
-          .update({ avatar_url: avatarUrl, updated_at: new Date().toISOString() })
+          .update({ avatar_url: resolvedAvatarUrl, updated_at: new Date().toISOString() })
           .eq('id', profile.id);
       } catch (err) {
         console.warn('Supabase updateProfileAvatar warning:', err);
