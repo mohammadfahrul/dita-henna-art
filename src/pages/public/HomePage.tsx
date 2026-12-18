@@ -398,6 +398,7 @@ export const HomePage: React.FC = () => {
                     </Link>
                     <Link
                       to={`/packages/${pkg.slug}`}
+                      state={{ packageData: pkg }}
                       className="w-full text-center block text-[11px] text-taupe-500 hover:text-gold-600 py-1"
                     >
                       Lihat Detail Fasilitas

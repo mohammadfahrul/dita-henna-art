@@ -156,6 +156,7 @@ export const PackagesPage: React.FC = () => {
                     </Link>
                     <Link
                       to={`/packages/${pkg.slug}`}
+                      state={{ packageData: pkg }}
                       className="btn-secondary text-sm px-5 py-3 flex items-center justify-center gap-1.5"
                     >
                       <span>Detail Paket</span>

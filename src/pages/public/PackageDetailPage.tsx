@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, Link, Navigate } from 'react-router-dom';
+import { useParams, Link, Navigate, useLocation } from 'react-router-dom';
 import { CheckCircle2, Calendar, ArrowLeft, MessageCircle, AlertCircle } from 'lucide-react';
-import { motion } from 'motion/react';
+import { motion, AnimatePresence } from 'motion/react';
 import { LuxuryLoader } from '@/components/common/LuxuryLoader';
 import { LuxuryPhotoCard } from '@/components/common/LuxuryPhotoCard';
 import { RollingNumber } from '@/components/common/RollingNumber';
@@ -13,12 +13,23 @@ import { ScrollWordHeading } from '@/components/common/ScrollWordHeading';
 
 export const PackageDetailPage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
-  const [pkg, setPkg] = useState<Package | null>(null);
+  const location = useLocation();
+  const preloadedPkg = (location.state as { packageData?: Package } | null)?.packageData;
+  const hasPreloaded = Boolean(preloadedPkg && preloadedPkg.slug === slug);
+
+  const [pkg, setPkg] = useState<Package | null>(hasPreloaded ? preloadedPkg! : null);
   const [settings, setSettings] = useState<SystemSettings>(DEFAULT_SETTINGS);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isLoading, setIsLoading] = useState<boolean>(!hasPreloaded);
   const [notFound, setNotFound] = useState<boolean>(false);
 
   useEffect(() => {
+    if (preloadedPkg && preloadedPkg.slug === slug) {
+      setPkg(preloadedPkg);
+      setIsLoading(false);
+    } else {
+      setIsLoading(true);
+    }
+
     const loadDetail = async () => {
       try {
         const [packages, setts] = await Promise.all([
@@ -34,7 +45,7 @@ export const PackageDetailPage: React.FC = () => {
         setSettings(setts);
       } catch (err) {
         console.error('Error loading package detail:', err);
-        setNotFound(true);
+        if (!hasPreloaded) setNotFound(true);
       } finally {
         setIsLoading(false);
       }
@@ -49,9 +60,16 @@ export const PackageDetailPage: React.FC = () => {
 
   if (isLoading || !pkg) {
     return (
-      <div className="min-h-[50vh] flex items-center justify-center">
+      <motion.div
+        key="pkg-loading"
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        transition={{ duration: 0.25 }}
+        className="min-h-[50vh] flex items-center justify-center"
+      >
         <LuxuryLoader label="Memuat detail paket..." />
-      </div>
+      </motion.div>
     );
   }
 
@@ -62,7 +80,15 @@ export const PackageDetailPage: React.FC = () => {
   );
 
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-12 pb-24">
+    <AnimatePresence mode="wait">
+      <motion.div
+        key={pkg.slug}
+        initial={{ opacity: 0, y: 14, scale: 0.988 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        exit={{ opacity: 0, y: -10 }}
+        transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+        className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-12 pb-24"
+      >
       {/* Back button */}
       <motion.div
         initial={{ opacity: 0, x: -8 }}
@@ -207,6 +233,7 @@ export const PackageDetailPage: React.FC = () => {
           </div>
         </div>
       </motion.div>
-    </div>
+    </motion.div>
+    </AnimatePresence>
   );
 };
