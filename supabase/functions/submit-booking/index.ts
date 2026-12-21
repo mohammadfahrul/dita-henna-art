@@ -175,7 +175,6 @@ serve(async (req: Request) => {
         .from("system_settings")
         .select("setting_key, setting_value")
         .in("setting_key", [
-          "mobile_push_ntfy_topic",
           "mobile_push_telegram_token",
           "mobile_push_telegram_chat_id",
         ]);
@@ -184,15 +183,6 @@ serve(async (req: Request) => {
       (pushRows || []).forEach((r: { setting_key: string; setting_value: string }) => {
         pushCfg[r.setting_key] = r.setting_value;
       });
-
-      const ntfyTopic = (pushCfg.mobile_push_ntfy_topic || Deno.env.get("NTFY_TOPIC") || "").trim();
-      if (ntfyTopic) {
-        await fetch(ntfyTopic.startsWith("http") ? ntfyTopic : `https://ntfy.sh/${encodeURIComponent(ntfyTopic)}`, {
-          method: "POST",
-          headers: { Title: notifTitle, Priority: "high", Tags: "sparkles,calendar" },
-          body: notifMessage,
-        });
-      }
 
       const tgToken = (pushCfg.mobile_push_telegram_token || Deno.env.get("TELEGRAM_BOT_TOKEN") || "").trim();
       const tgChatId = (pushCfg.mobile_push_telegram_chat_id || Deno.env.get("TELEGRAM_CHAT_ID") || "").trim();

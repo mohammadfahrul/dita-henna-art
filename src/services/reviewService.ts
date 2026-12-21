@@ -1,4 +1,5 @@
 import { supabase, isSupabaseConfigured } from '@/services/supabase';
+import { notificationService } from '@/services/adminOpsService';
 
 export interface ClientReview {
   id: string;
@@ -224,6 +225,19 @@ export const reviewService = {
         const current: ClientReview[] = saved ? JSON.parse(saved) : [...INITIAL_REVIEWS];
         current.unshift(inserted);
         localStorage.setItem(LOCAL_REVIEWS_KEY, JSON.stringify(current));
+
+        notificationService
+          .createNotification(
+            {
+              title: 'Ulasan Klien Baru',
+              message: `${inserted.client_name} (${inserted.rating}★): "${inserted.comment}"`,
+              type: 'ALERT',
+              reference_id: 'REVIEW',
+            },
+            { skipSupabaseInsert: true, forcePush: true }
+          )
+          .catch(() => {});
+
         return { success: true, review: inserted };
       } catch (err) {
         console.error('Supabase submitReview exception:', err);

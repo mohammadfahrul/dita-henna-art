@@ -20,7 +20,6 @@ export interface SystemSettings {
   home_showcase_image_frame?: ImageFrameConfig;
   brand_logo?: string;
   brand_logo_frame?: ImageFrameConfig;
-  mobile_push_ntfy_topic?: string;
   mobile_push_telegram_token?: string;
   mobile_push_telegram_chat_id?: string;
   base_location_1_label?: string;
@@ -51,7 +50,6 @@ export const DEFAULT_SETTINGS: SystemSettings = {
   home_showcase_image_frame: { zoom: 100, posX: 50, posY: 50 },
   brand_logo: '',
   brand_logo_frame: { zoom: 100, posX: 50, posY: 50 },
-  mobile_push_ntfy_topic: '',
   mobile_push_telegram_token: '',
   mobile_push_telegram_chat_id: '',
   base_location_1_label: '',

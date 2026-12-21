@@ -1338,37 +1338,21 @@ export const SystemSettingsPage: React.FC = () => {
                 </div>
               </div>
 
-              {/* Card 2: Background Push saat Browser Ditutup (Live Hosting) */}
+              {/* Card 2: Integrasi Telegram Bot (Opsional) */}
               <div className="bg-white p-6 sm:p-8 rounded-3xl border border-champagne-300 shadow-soft space-y-5">
                 <div className="border-b border-champagne-200 pb-4">
-                  <span className="badge-gold text-[10px]">Notifikasi Latar Belakang</span>
+                  <span className="badge-gold text-[10px]">Cadangan Opsional</span>
                   <h3 className="font-serif text-lg font-semibold text-taupe-900 mt-1 flex items-center gap-2">
                     <Send className="w-4 h-4 text-gold-600" />
-                    <span>Integrasi Push Mobile (ntfy &amp; Telegram)</span>
+                    <span>Integrasi Telegram Bot (Opsional)</span>
                   </h3>
                   <p className="text-xs text-taupe-500 font-light mt-1">
-                    Meneruskan pemberitahuan booking dan pertanyaan klien secara langsung ke aplikasi ponsel Anda.
+                    Opsional jika Anda juga ingin menerima salinan notifikasi langsung ke chat Telegram pribadi/grup.
                   </p>
                 </div>
 
                 <div className="space-y-4 text-xs">
-                  <div className="space-y-1.5">
-                    <label className="font-semibold text-taupe-700 block">
-                      Topik ntfy.sh:
-                    </label>
-                    <input
-                      type="text"
-                      value={settings.mobile_push_ntfy_topic || ''}
-                      onChange={(e) => handleInputChange('mobile_push_ntfy_topic', e.target.value)}
-                      placeholder="contoh: dita-henna-notif"
-                      className="w-full p-2.5 rounded-xl border border-champagne-300 focus:border-gold-500 focus:outline-none text-taupe-900 font-mono"
-                    />
-                    <p className="text-[11px] text-taupe-400">
-                      Masukkan nama topik unik yang sama dengan langganan pada aplikasi <strong>ntfy</strong> di ponsel Anda.
-                    </p>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-champagne-200">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-1.5">
                       <label className="font-semibold text-taupe-700 block">
                         Telegram Bot Token (Opsional):
@@ -1401,35 +1385,34 @@ export const SystemSettingsPage: React.FC = () => {
                     type="button"
                     onClick={async () => {
                       if (!isSupabaseConfigured) {
-                        toastError('Tes ntfy/Telegram hanya berjalan saat terhubung ke Supabase.');
+                        toastError('Tes Telegram hanya berjalan saat terhubung ke Supabase.');
                         return;
                       }
                       if (
-                        !settings.mobile_push_ntfy_topic?.trim() &&
-                        (!settings.mobile_push_telegram_token?.trim() ||
-                          !settings.mobile_push_telegram_chat_id?.trim())
+                        !settings.mobile_push_telegram_token?.trim() ||
+                        !settings.mobile_push_telegram_chat_id?.trim()
                       ) {
-                        toastError('Isi Topik ntfy.sh atau Telegram Bot Token + Chat ID terlebih dahulu, lalu Simpan.');
+                        toastError('Isi Telegram Bot Token dan Chat ID terlebih dahulu, lalu Simpan.');
                         return;
                       }
                       try {
                         const { data, error } = await supabase.functions.invoke('notify-admin', {
                           body: {
-                            title: 'Tes Notifikasi Mobile',
-                            message: 'Koneksi notifikasi background ke HP Anda berhasil aktif.',
+                            title: 'Tes Notifikasi Telegram',
+                            message: 'Koneksi notifikasi Telegram Dita Henna Art berhasil aktif.',
                             type: 'BOOKING_NEW',
-                            reference_id: 'TEST-PUSH',
+                            reference_id: 'TEST-TG',
                           },
                         });
                         if (error) {
-                          toastError('Fungsi notify-admin belum di-deploy di Supabase Edge Functions.');
+                          toastError('Fungsi notify-admin belum aktif di Supabase Edge Functions.');
                           return;
                         }
                         const delivered: string[] = data?.deliveries || [];
-                        if (delivered.length > 0) {
-                          success(`Push berhasil dikirim ke: ${delivered.join(', ')}. Periksa HP Anda.`);
+                        if (delivered.includes('telegram')) {
+                          success('Push berhasil dikirim ke Telegram Anda!');
                         } else {
-                          toastError('Fungsi berjalan, tetapi belum ada saluran terkirim. Pastikan sudah klik Simpan terlebih dahulu.');
+                          toastError('Belum terkirim ke Telegram. Pastikan Token & Chat ID sudah disimpan.');
                         }
                       } catch {
                         toastError('Gagal menghubungi Edge Function notify-admin di Supabase.');
@@ -1438,7 +1421,7 @@ export const SystemSettingsPage: React.FC = () => {
                     className="btn-secondary text-xs px-5 py-3 flex items-center gap-1.5"
                   >
                     <BellRing className="w-4 h-4 text-gold-600" />
-                    <span>Tes Push ntfy / Telegram</span>
+                    <span>Tes Kirim Telegram</span>
                   </button>
 
                   <button
@@ -1448,7 +1431,7 @@ export const SystemSettingsPage: React.FC = () => {
                     className="btn-gold text-xs px-6 py-3 flex items-center gap-2"
                   >
                     <CheckCircle2 className="w-4 h-4" />
-                    <span>{isSaving ? 'Menyimpan...' : 'Simpan Pengaturan Notifikasi Mobile'}</span>
+                    <span>{isSaving ? 'Menyimpan...' : 'Simpan Pengaturan Telegram'}</span>
                   </button>
                 </div>
               </div>

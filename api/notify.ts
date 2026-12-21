@@ -11,7 +11,7 @@ function formatNotificationPayload(input: {
   reference_id?: string;
 }) {
   const rawMsg = String(input.message || '').replace(/\s+/g, ' ').trim();
-  const shortMsg = rawMsg.length > 140 ? `${rawMsg.slice(0, 139).trimEnd()}…` : rawMsg;
+  const shortMsg = rawMsg.length > 180 ? `${rawMsg.slice(0, 179).trimEnd()}…` : rawMsg;
   const ref = input.reference_id || '';
 
   switch (input.type) {
@@ -23,13 +23,13 @@ function formatNotificationPayload(input: {
       };
     case 'DP_UPLOADED':
       return {
-        title: 'Pembayaran DP Masuk • Dita Henna Art',
-        message: shortMsg || 'Bukti pembayaran DP baru telah diunggah dan menunggu verifikasi.',
+        title: 'Cek Resi & Pembayaran DP • Dita Henna Art',
+        message: shortMsg || 'Bukti transfer DP baru telah diunggah dan menunggu verifikasi.',
         url: '/admin/payments',
       };
     case 'RESCHEDULE':
       return {
-        title: 'Perubahan Jadwal • Dita Henna Art',
+        title: 'Pengajuan Ubah Jadwal • Dita Henna Art',
         message: shortMsg || 'Terdapat pengajuan perubahan jadwal acara dari klien.',
         url: ref.startsWith('DHA-') ? `/admin/bookings/${ref}` : '/admin/bookings',
       };
@@ -43,7 +43,7 @@ function formatNotificationPayload(input: {
       return {
         title: input.title ? `${input.title} • Dita Henna Art` : 'Pemberitahuan • Dita Henna Art',
         message: shortMsg || 'Terdapat pembaruan baru pada layanan Dita Henna Art.',
-        url: '/admin/notifications',
+        url: ref === 'REVIEW' ? '/admin/reviews' : '/admin/notifications',
       };
   }
 }

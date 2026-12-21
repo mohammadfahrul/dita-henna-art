@@ -103,7 +103,7 @@ export const notificationService = {
       type: Notification['type'];
       reference_id?: string;
     },
-    options?: { skipLocal?: boolean; skipSupabaseInsert?: boolean }
+    options?: { skipLocal?: boolean; skipSupabaseInsert?: boolean; forcePush?: boolean }
   ): Promise<Notification> {
     const newNotif: Notification = {
       id: `notif-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
@@ -127,6 +127,21 @@ export const notificationService = {
       broadcastNewNotificationEvent(newNotif);
     }
 
+    if (isSupabaseConfigured && (!options?.skipSupabaseInsert || options?.forcePush)) {
+      if (typeof window !== 'undefined') {
+        fetch('/api/notify', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            title: newNotif.title,
+            message: newNotif.message,
+            type: newNotif.type,
+            reference_id: newNotif.reference_id,
+          }),
+        }).catch(() => {});
+      }
+    }
+
     if (isSupabaseConfigured && !options?.skipSupabaseInsert) {
       try {
         const { error: insertErr } = await supabase.from('notifications').insert({
@@ -147,20 +162,6 @@ export const notificationService = {
         }
       } catch (err) {
         console.warn('Supabase createNotification insert warning:', err);
-      }
-
-      // Trigger Vercel OneSignal Web Push endpoint (works when admin app/browser is closed)
-      if (typeof window !== 'undefined') {
-        fetch('/api/notify', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            title: newNotif.title,
-            message: newNotif.message,
-            type: newNotif.type,
-            reference_id: newNotif.reference_id,
-          }),
-        }).catch(() => {});
       }
 
       try {
