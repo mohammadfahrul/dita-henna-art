@@ -78,6 +78,7 @@ serve(async (req) => {
     });
 
     const deliveries: string[] = [];
+    const errors: string[] = [];
 
     // 1. Push via ntfy.sh mobile app (Android / iOS) using JSON body (supports full Unicode safely)
     const ntfyTopic = (config.mobile_push_ntfy_topic || Deno.env.get("NTFY_TOPIC") || "").trim();
@@ -96,6 +97,9 @@ serve(async (req) => {
       });
       if (ntfyRes.ok) {
         deliveries.push("ntfy");
+      } else {
+        const errText = await ntfyRes.text().catch(() => "");
+        errors.push(`ntfy (${ntfyRes.status}): ${errText || ntfyRes.statusText}`);
       }
     }
 
@@ -115,11 +119,19 @@ serve(async (req) => {
       });
       if (tgRes.ok) {
         deliveries.push("telegram");
+      } else {
+        const errText = await tgRes.text().catch(() => "");
+        errors.push(`telegram (${tgRes.status}): ${errText || tgRes.statusText}`);
       }
     }
 
     return new Response(
-      JSON.stringify({ success: true, deliveries }),
+      JSON.stringify({
+        success: true,
+        deliveries,
+        hasNtfyTopic: Boolean(ntfyTopic),
+        errors,
+      }),
       { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   } catch (error: any) {
