@@ -53,6 +53,11 @@ import {
   requestMobileNotificationPermission,
   showMobilePushNotification,
 } from '@/utils/mobileNotifications';
+import {
+  isOneSignalConfigured,
+  subscribeAdminOneSignal,
+  getOneSignalSubscriptionStatus,
+} from '@/utils/oneSignal';
 
 type SettingsTab = 'profile' | 'packages' | 'contact' | 'rules' | 'locations' | 'mobile_push' | 'deploy_sync';
 
@@ -75,6 +80,13 @@ export const SystemSettingsPage: React.FC = () => {
   const [notifPermission, setNotifPermission] = useState<NotificationPermission | 'unsupported'>(() =>
     getNotificationPermission()
   );
+  const [oneSignalStatus, setOneSignalStatus] = useState<{
+    configured: boolean;
+    optedIn: boolean;
+    permission: boolean;
+  }>({ configured: isOneSignalConfigured(), optedIn: false, permission: false });
+  const [isActivatingOneSignal, setIsActivatingOneSignal] = useState(false);
+  const [isTestingOneSignal, setIsTestingOneSignal] = useState(false);
 
   const [activeEditor, setActiveEditor] = useState<ActiveImageEditor>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -100,6 +112,9 @@ export const SystemSettingsPage: React.FC = () => {
 
   useEffect(() => {
     loadAllData();
+    if (isOneSignalConfigured()) {
+      getOneSignalSubscriptionStatus().then(setOneSignalStatus).catch(() => {});
+    }
   }, []);
 
   const loadAllData = async () => {
@@ -1132,6 +1147,118 @@ export const SystemSettingsPage: React.FC = () => {
           {/* TAB 5: NOTIFIKASI MOBILE SMARTPHONE & PUSH HOSTING */}
           {activeTab === 'mobile_push' && (
             <div className="space-y-6">
+              {/* Card 0: OneSignal Web Push (Android & iOS PWA — Background & Layar Mati) */}
+              <div className="bg-white p-6 sm:p-8 rounded-3xl border border-gold-300/80 shadow-soft space-y-5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-champagne-200 pb-4">
+                  <div>
+                    <span className="badge-gold text-[10px]">Push Resmi Android &amp; iOS</span>
+                    <h3 className="font-serif text-lg font-semibold text-taupe-900 mt-1 flex items-center gap-2">
+                      <BellRing className="w-4 h-4 text-gold-600" />
+                      <span>OneSignal Push (Muncul Saat Aplikasi Ditutup)</span>
+                    </h3>
+                    <p className="text-xs text-taupe-500 font-light mt-0.5">
+                      Mengirim notifikasi langsung dengan ikon Dita Henna Art ke Android Chrome/PWA dan iPhone (iOS 16.4+ Layar Utama) meski browser ditutup total.
+                    </p>
+                  </div>
+                  <span
+                    className={`text-[11px] font-semibold px-3 py-1 rounded-full border self-start ${
+                      !oneSignalStatus.configured
+                        ? 'bg-amber-50 text-amber-800 border-amber-200'
+                        : oneSignalStatus.optedIn
+                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                          : 'bg-champagne-100 text-taupe-700 border-champagne-300'
+                    }`}
+                  >
+                    {!oneSignalStatus.configured
+                      ? 'App ID Belum Diisi'
+                      : oneSignalStatus.optedIn
+                        ? 'Terhubung & Siap'
+                        : 'Belum Diaktifkan'}
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    disabled={isActivatingOneSignal}
+                    onClick={async () => {
+                      setIsActivatingOneSignal(true);
+                      try {
+                        const res = await subscribeAdminOneSignal(profile?.role_id ? 'ADMIN' : undefined);
+                        const latest = await getOneSignalSubscriptionStatus();
+                        setOneSignalStatus(latest);
+                        if (res.ok) {
+                          success('Perangkat ini berhasil didaftarkan ke OneSignal Push!', {
+                            title: 'OneSignal Aktif',
+                          });
+                        } else {
+                          toastError(res.error || 'Izin push OneSignal belum aktif.');
+                        }
+                      } finally {
+                        setIsActivatingOneSignal(false);
+                      }
+                    }}
+                    className="btn-gold text-xs px-5 py-2.5 flex items-center gap-1.5 disabled:opacity-50"
+                  >
+                    <BellRing className="w-4 h-4" />
+                    <span>
+                      {isActivatingOneSignal
+                        ? 'Mengaktifkan...'
+                        : oneSignalStatus.optedIn
+                          ? 'Perbarui Langganan HP Ini'
+                          : 'Aktifkan Push OneSignal di HP Ini'}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={isTestingOneSignal}
+                    onClick={async () => {
+                      setIsTestingOneSignal(true);
+                      try {
+                        const resp = await fetch('/api/notify', {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({
+                            title: 'Tes Notifikasi Studio',
+                            message: 'Push OneSignal Dita Henna Art berhasil masuk ke HP Anda.',
+                            type: 'BOOKING_NEW',
+                            reference_id: 'TEST-ONESIGNAL',
+                          }),
+                        });
+                        const data = await resp.json().catch(() => ({}));
+                        if (data?.ok) {
+                          const countText =
+                            typeof data.recipients === 'number'
+                              ? ` (${data.recipients} perangkat penerima)`
+                              : '';
+                          success(`Push OneSignal terkirim${countText}. Periksa layar HP Anda!`);
+                        } else {
+                          toastError(data?.error || 'Gagal mengirim tes push OneSignal.');
+                        }
+                      } catch {
+                        toastError('Endpoint /api/notify hanya aktif setelah di-deploy ke Vercel.');
+                      } finally {
+                        setIsTestingOneSignal(false);
+                      }
+                    }}
+                    className="btn-secondary text-xs px-5 py-2.5 flex items-center gap-1.5 disabled:opacity-50"
+                  >
+                    <Bell className="w-4 h-4 text-gold-600" />
+                    <span>{isTestingOneSignal ? 'Mengirim...' : 'Tes Push OneSignal'}</span>
+                  </button>
+                </div>
+
+                {!oneSignalStatus.configured && (
+                  <div className="bg-amber-50/80 border border-amber-200 rounded-2xl p-4 text-[11px] text-amber-900 space-y-1">
+                    <strong>Perlu Pengaturan Awal di Vercel:</strong>
+                    <p>
+                      Tambahkan Environment Variables <code>VITE_ONESIGNAL_APP_ID</code>, <code>ONESIGNAL_APP_ID</code>, dan <code>ONESIGNAL_REST_API_KEY</code> di Vercel lalu redeploy agar push OneSignal aktif.
+                    </p>
+                  </div>
+                )}
+              </div>
+
               {/* Card 1: Notifikasi Browser / PWA di Smartphone */}
               <div className="bg-white p-6 sm:p-8 rounded-3xl border border-champagne-300 shadow-soft space-y-5">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-champagne-200 pb-4">

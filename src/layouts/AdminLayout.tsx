@@ -48,6 +48,7 @@ import {
   playGentleNotificationChime,
   formatMobileNotificationContent,
 } from '@/utils/mobileNotifications';
+import { initOneSignal, tagAdminOneSignalDevice, isOneSignalConfigured } from '@/utils/oneSignal';
 
 export const AdminLayout: React.FC = () => {
   const { isAuthenticated, profile, role, logout, hasPermission, isLoading, switchDemoRole, updateProfileAvatar } = useAuth();
@@ -128,6 +129,9 @@ export const AdminLayout: React.FC = () => {
     if (!isAuthenticated) return;
 
     registerNotificationServiceWorker();
+    if (isOneSignalConfigured()) {
+      initOneSignal().then(() => tagAdminOneSignalDevice(role)).catch(() => {});
+    }
 
     const syncUnreadCount = async (notifyIfNew = false) => {
       try {

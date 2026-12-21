@@ -149,6 +149,20 @@ export const notificationService = {
         console.warn('Supabase createNotification insert warning:', err);
       }
 
+      // Trigger Vercel OneSignal Web Push endpoint (works when admin app/browser is closed)
+      if (typeof window !== 'undefined') {
+        fetch('/api/notify', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            title: newNotif.title,
+            message: newNotif.message,
+            type: newNotif.type,
+            reference_id: newNotif.reference_id,
+          }),
+        }).catch(() => {});
+      }
+
       try {
         await supabase.functions.invoke('notify-admin', {
           body: {
