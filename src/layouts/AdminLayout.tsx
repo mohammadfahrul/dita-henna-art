@@ -129,13 +129,21 @@ export const AdminLayout: React.FC = () => {
 
     registerNotificationServiceWorker();
 
-    const syncUnreadCount = async () => {
+    const syncUnreadCount = async (notifyIfNew = false) => {
       try {
         const [list, bookingsList, paymentsList] = await Promise.all([
           notificationService.getNotifications(),
           bookingService.getBookings().catch(() => [] as Booking[]),
           paymentService.getPayments().catch(() => [] as Payment[]),
         ]);
+        if (!notifyIfNew) {
+          list.forEach((n) => {
+            if (n.id) seenNotifIdsRef.current.add(n.id);
+          });
+        } else {
+          const unseen = list.filter((n) => !n.is_read && n.id && !seenNotifIdsRef.current.has(n.id));
+          unseen.slice(0, 3).forEach((n) => handleIncomingNotification(n));
+        }
         setUnreadNotifCount(list.filter((n) => !n.is_read).length);
         setAllBookingsCache(bookingsList);
         setAllPaymentsCache(paymentsList);
@@ -147,7 +155,7 @@ export const AdminLayout: React.FC = () => {
         // ignore
       }
     };
-    syncUnreadCount();
+    syncUnreadCount(false);
 
     const handleIncomingNotification = (notif: Notification) => {
       if (!notif || !notif.id || seenNotifIdsRef.current.has(notif.id)) {
@@ -208,9 +216,20 @@ export const AdminLayout: React.FC = () => {
       }
     };
 
+    const onNotificationsUpdated = () => {
+      syncUnreadCount(false);
+    };
+
     window.addEventListener('dita-notification-new', onCustomNotif);
-    window.addEventListener('dita-notifications-updated', syncUnreadCount);
+    window.addEventListener('dita-notifications-updated', onNotificationsUpdated);
     window.addEventListener('storage', onStorageChange);
+
+    // Fallback polling every 20s while visible in case Supabase Realtime drops on mobile
+    const pollInterval = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        syncUnreadCount(true);
+      }
+    }, 20000);
 
     let bc: BroadcastChannel | null = null;
     if (typeof BroadcastChannel !== 'undefined') {
@@ -248,8 +267,9 @@ export const AdminLayout: React.FC = () => {
 
     return () => {
       window.removeEventListener('dita-notification-new', onCustomNotif);
-      window.removeEventListener('dita-notifications-updated', syncUnreadCount);
+      window.removeEventListener('dita-notifications-updated', onNotificationsUpdated);
       window.removeEventListener('storage', onStorageChange);
+      window.clearInterval(pollInterval);
       bc?.close();
       if (supabaseChannel) {
         supabase.removeChannel(supabaseChannel);

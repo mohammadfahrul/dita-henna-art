@@ -38,6 +38,7 @@ import {
   syncLocalConfigToSupabase,
 } from '@/utils/deploySync';
 import { settingsService, DEFAULT_SETTINGS, SystemSettings } from '@/services/settingsService';
+import { supabase, isSupabaseConfigured } from '@/services/supabase';
 import { packageService } from '@/services/packageService';
 import { Package, ImageFrameConfig } from '@/types/database.types';
 import { HoverEditableImage } from '@/components/admin/HoverEditableImage';
@@ -1268,7 +1269,51 @@ export const SystemSettingsPage: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="flex justify-end pt-2">
+                <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (!isSupabaseConfigured) {
+                        toastError('Tes ntfy/Telegram hanya berjalan saat terhubung ke Supabase.');
+                        return;
+                      }
+                      if (
+                        !settings.mobile_push_ntfy_topic?.trim() &&
+                        (!settings.mobile_push_telegram_token?.trim() ||
+                          !settings.mobile_push_telegram_chat_id?.trim())
+                      ) {
+                        toastError('Isi Topik ntfy.sh atau Telegram Bot Token + Chat ID terlebih dahulu, lalu Simpan.');
+                        return;
+                      }
+                      try {
+                        const { data, error } = await supabase.functions.invoke('notify-admin', {
+                          body: {
+                            title: 'Tes Notifikasi Mobile',
+                            message: 'Koneksi notifikasi background ke HP Anda berhasil aktif.',
+                            type: 'BOOKING_NEW',
+                            reference_id: 'TEST-PUSH',
+                          },
+                        });
+                        if (error) {
+                          toastError('Fungsi notify-admin belum di-deploy di Supabase Edge Functions.');
+                          return;
+                        }
+                        const delivered: string[] = data?.deliveries || [];
+                        if (delivered.length > 0) {
+                          success(`Push berhasil dikirim ke: ${delivered.join(', ')}. Periksa HP Anda.`);
+                        } else {
+                          toastError('Fungsi berjalan, tetapi belum ada saluran terkirim. Pastikan sudah klik Simpan terlebih dahulu.');
+                        }
+                      } catch {
+                        toastError('Gagal menghubungi Edge Function notify-admin di Supabase.');
+                      }
+                    }}
+                    className="btn-secondary text-xs px-5 py-3 flex items-center gap-1.5"
+                  >
+                    <BellRing className="w-4 h-4 text-gold-600" />
+                    <span>Tes Push ntfy / Telegram</span>
+                  </button>
+
                   <button
                     type="button"
                     onClick={handleSaveSettings}

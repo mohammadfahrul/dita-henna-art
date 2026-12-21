@@ -79,21 +79,20 @@ serve(async (req) => {
 
     const deliveries: string[] = [];
 
-    // 1. Push via ntfy.sh mobile app (Android / iOS)
+    // 1. Push via ntfy.sh mobile app (Android / iOS) using JSON body (supports full Unicode safely)
     const ntfyTopic = (config.mobile_push_ntfy_topic || Deno.env.get("NTFY_TOPIC") || "").trim();
     if (ntfyTopic) {
-      const ntfyUrl = ntfyTopic.startsWith("http")
-        ? ntfyTopic
-        : `https://ntfy.sh/${encodeURIComponent(ntfyTopic)}`;
-
-      const ntfyRes = await fetch(ntfyUrl, {
+      const cleanTopic = ntfyTopic.replace(/^https?:\/\/[^/]+\//i, "").replace(/^\/+/, "");
+      const ntfyRes = await fetch("https://ntfy.sh", {
         method: "POST",
-        headers: {
-          Title: title,
-          Priority: ntfyPriority,
-          Tags: ntfyTags,
-        },
-        body: message,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          topic: cleanTopic,
+          title,
+          message,
+          priority: ntfyPriority === "high" ? 4 : 3,
+          tags: ntfyTags.split(","),
+        }),
       });
       if (ntfyRes.ok) {
         deliveries.push("ntfy");

@@ -203,11 +203,21 @@ export async function showMobilePushNotification(payload: {
 
   try {
     const reg = await registerNotificationServiceWorker();
-    if (reg) {
-      await reg.showNotification(finalTitle, {
+    const activeReg =
+      typeof navigator !== 'undefined' && 'serviceWorker' in navigator
+        ? await Promise.race([
+            navigator.serviceWorker.ready.catch(() => reg),
+            new Promise<ServiceWorkerRegistration | null>((resolve) =>
+              window.setTimeout(() => resolve(reg), 1500)
+            ),
+          ])
+        : reg;
+
+    if (activeReg) {
+      await activeReg.showNotification(finalTitle, {
         body: finalBody,
-        icon: '/favicon.svg',
-        badge: '/favicon.svg',
+        icon: '/icon-192.png',
+        badge: '/icon-192.png',
         tag: finalTag,
         data: { url: finalUrl },
       });
@@ -231,7 +241,7 @@ export async function showMobilePushNotification(payload: {
 
     new Notification(finalTitle, {
       body: finalBody,
-      icon: '/favicon.svg',
+      icon: '/icon-192.png',
       tag: finalTag,
     });
     return true;
