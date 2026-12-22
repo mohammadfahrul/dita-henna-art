@@ -32,9 +32,13 @@ export function openPrintableBookingInvoice(
   const transportCost = Number(booking.transport_cost || 0);
   const addonsTotal = Number(booking.addons_total || 0);
   const packagePrice = Number(booking.package_price_snapshot || 0);
-  const remainingAmount = Math.max(0, totalAmount + transportCost - depositAmount);
+  const computedGrandTotal =
+    packagePrice > 0 ? packagePrice + addonsTotal + transportCost : totalAmount;
 
   const isDpPaid = booking.status === 'CONFIRMED' || booking.status === 'COMPLETED';
+  const remainingAmount = isDpPaid
+    ? Math.max(0, computedGrandTotal - depositAmount)
+    : computedGrandTotal;
   const statusLabel = escapeHtml(booking.status);
 
   const html = `<!doctype html>
@@ -235,7 +239,7 @@ export function openPrintableBookingInvoice(
     <div class="summary">
       <div class="summary-row">
         <span>Total Estimasi Layanan</span>
-        <strong>${escapeHtml(formatRupiah(totalAmount + transportCost))}</strong>
+        <strong>${escapeHtml(formatRupiah(computedGrandTotal))}</strong>
       </div>
       <div class="summary-row">
         <span>Down Payment (DP) ${isDpPaid ? '— TERVERIFIKASI' : '(Sesuai Kesepakatan Admin)'}</span>
