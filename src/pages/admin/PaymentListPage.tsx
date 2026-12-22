@@ -22,7 +22,7 @@ import { bookingService } from '@/services/bookingService';
 import { settingsService, DEFAULT_SETTINGS, SystemSettings } from '@/services/settingsService';
 import { supabase, isSupabaseConfigured } from '@/services/supabase';
 import { Payment, PaymentStatus } from '@/types/database.types';
-import { formatRupiah, formatIndonesianDate, createWhatsAppLink, buildBookingWhatsAppMessage } from '@/utils/formatters';
+import { formatRupiah, formatIndonesianDate, createWhatsAppLink, buildBookingWhatsAppMessage, formatThousandInput } from '@/utils/formatters';
 import { useToast } from '@/context/ToastContext';
 
 export const PaymentListPage: React.FC = () => {
@@ -577,14 +577,19 @@ export const PaymentListPage: React.FC = () => {
                   Nominal DP Diterima (Rp)
                 </span>
                 {selectedPayment.status === 'PENDING' ? (
-                  <input
-                    type="number"
-                    min={0}
-                    step={5000}
-                    value={verifiedAmountInput}
-                    onChange={(e) => setVerifiedAmountInput(e.target.value)}
-                    className="w-full px-3 py-1.5 rounded-xl bg-white border border-champagne-300 focus:border-gold-500 focus:outline-none font-mono font-bold text-sm text-gold-700"
-                  />
+                  <div className="relative">
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-taupe-500">
+                      Rp.
+                    </span>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      value={formatThousandInput(verifiedAmountInput)}
+                      onChange={(e) => setVerifiedAmountInput(e.target.value.replace(/\D/g, ''))}
+                      placeholder="300.000"
+                      className="w-full pl-10 pr-3 py-1.5 rounded-xl bg-white border border-champagne-300 focus:border-gold-500 focus:outline-none font-mono font-bold text-sm text-gold-700"
+                    />
+                  </div>
                 ) : (
                   <p className="font-mono font-bold text-base text-gold-700">
                     {formatRupiah(selectedPayment.amount)}

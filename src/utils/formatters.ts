@@ -17,6 +17,24 @@ export function formatRupiah(amount: number): string {
 }
 
 /**
+ * Format numeric string/number with thousand dots for currency inputs (e.g., 300000 -> "300.000")
+ */
+export function formatThousandInput(value: string | number | null | undefined): string {
+  const digits = String(value ?? '').replace(/\D/g, '');
+  if (!digits) return '';
+  const normalized = digits.replace(/^0+(?=\d)/, '');
+  return normalized.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+
+/**
+ * Extract numeric value from formatted currency input (e.g., "300.000" -> 300000)
+ */
+export function parseCurrencyDigits(value: string | number | null | undefined): number {
+  const digits = String(value ?? '').replace(/\D/g, '');
+  return digits ? Number(digits) : 0;
+}
+
+/**
  * Format date to Indonesian localized standard
  * e.g., "Sabtu, 25 November 2026"
  */

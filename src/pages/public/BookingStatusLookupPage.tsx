@@ -7,7 +7,7 @@ import { paymentService } from '@/services/paymentService';
 import { settingsService, DEFAULT_SETTINGS, SystemSettings } from '@/services/settingsService';
 import { reviewService } from '@/services/reviewService';
 import { ReviewFormModal } from '@/components/common/ReviewFormModal';
-import { formatRupiah, createWhatsAppLink, getDaysDifference, formatIndonesianDate } from '@/utils/formatters';
+import { formatRupiah, createWhatsAppLink, getDaysDifference, formatIndonesianDate, formatThousandInput, parseCurrencyDigits } from '@/utils/formatters';
 import { useToast } from '@/context/ToastContext';
 import { processImageFile, isSupportedImageFile } from '@/utils/imageUpload';
 import { openPrintableBookingInvoice } from '@/utils/bookingInvoice';
@@ -618,66 +618,117 @@ export const BookingStatusLookupPage: React.FC = () => {
               </div>
 
               {/* Quick DP Amount Selection & Input */}
-              <div className="bg-white p-4 sm:p-5 rounded-2xl border border-champagne-200 space-y-3">
+              <div className="bg-white/95 p-4 sm:p-5 rounded-2xl border border-champagne-200/90 shadow-soft space-y-4">
                 <div className="flex items-center justify-between gap-2">
-                  <label className="text-xs font-semibold text-taupe-800 block">
-                    Nominal DP yang Ditransfer (Rp):
-                  </label>
-                  <span className="text-[11px] text-taupe-400">
-                    Total Acara: {formatRupiah(booking.total_amount)}
+                  <div>
+                    <label className="text-xs font-semibold text-taupe-900 block">
+                      Nominal DP yang Ditransfer
+                    </label>
+                    <span className="text-[11px] text-taupe-400 font-light">
+                      Pilih nominal cepat di bawah atau ketik sesuai kesepakatan
+                    </span>
+                  </div>
+                  <span className="px-2.5 py-1 rounded-full bg-champagne-100 border border-champagne-200 text-[11px] font-medium text-taupe-700 shrink-0">
+                    Total: {formatRupiah(booking.total_amount)}
                   </span>
                 </div>
 
+                {/* Clean Input with Live Thousand-Dot Formatting */}
                 <div className="relative">
-                  <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-taupe-500">
-                    Rp
+                  <span className="absolute left-3.5 top-1/2 -translate-y-1/2 px-2 py-0.5 rounded-md bg-champagne-100 text-[11px] font-bold text-taupe-700">
+                    Rp.
                   </span>
                   <input
-                    type="number"
-                    min={10000}
-                    step={5000}
-                    value={dpAmountInput}
-                    onChange={(e) => setDpAmountInput(e.target.value)}
-                    placeholder="Masukkan nominal transfer sesuai kesepakatan..."
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-champagne-300 focus:border-gold-500 focus:outline-none text-sm font-mono font-bold text-taupe-900 bg-ivory-50/50"
+                    type="text"
+                    inputMode="numeric"
+                    value={formatThousandInput(dpAmountInput)}
+                    onChange={(e) => setDpAmountInput(e.target.value.replace(/\D/g, ''))}
+                    placeholder="300.000"
+                    className="w-full pl-14 pr-4 py-3 rounded-2xl border border-champagne-300 focus:border-gold-500 focus:ring-2 focus:ring-gold-400/20 focus:outline-none text-base font-mono font-bold text-taupe-900 bg-ivory-50/70 transition-all"
                   />
                 </div>
 
-                {/* Quick-Tap Nominal Chips */}
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[10px] text-taupe-400 mr-1">Pilih cepat:</span>
-                  {[
-                    { label: 'Rp 100.000', value: 100000 },
-                    { label: 'Rp 200.000', value: 200000 },
-                    { label: 'Rp 300.000', value: 300000 },
-                    {
-                      label: `50% (${formatRupiah(Math.round(Number(booking.package_price_snapshot || 0) * 0.5))})`,
-                      value: Math.round(Number(booking.package_price_snapshot || 0) * 0.5),
-                    },
-                    {
-                      label: `Lunas (${formatRupiah(Number(booking.total_amount || 0))})`,
-                      value: Number(booking.total_amount || 0),
-                    },
-                  ]
-                    .filter((chip) => chip.value > 0)
-                    .map((chip) => {
-                      const isActiveChip = Number(dpAmountInput) === chip.value;
-                      return (
-                        <button
-                          key={chip.label}
-                          type="button"
-                          onClick={() => setDpAmountInput(String(chip.value))}
-                          className={`px-2.5 py-1 rounded-full text-[11px] font-medium border transition-colors ${
-                            isActiveChip
-                              ? 'bg-gold-500 text-taupe-950 border-gold-500 font-semibold'
-                              : 'bg-champagne-50 hover:bg-champagne-100 text-taupe-700 border-champagne-300'
-                          }`}
-                        >
-                          {chip.label}
-                        </button>
-                      );
-                    })}
+                {/* Modern Quick-Tap Nominal Grid with Shared Layout Motion */}
+                <div className="space-y-2">
+                  <span className="text-[10px] uppercase tracking-wider font-semibold text-taupe-400 block">
+                    Pilihan Cepat Nominal
+                  </span>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    {[
+                      { tag: 'Opsi 1', label: 'Rp 100.000', value: 100000 },
+                      { tag: 'Opsi 2', label: 'Rp 200.000', value: 200000 },
+                      { tag: 'Opsi 3', label: 'Rp 300.000', value: 300000 },
+                      {
+                        tag: '50% Paket',
+                        label: formatRupiah(Math.round(Number(booking.package_price_snapshot || 0) * 0.5)),
+                        value: Math.round(Number(booking.package_price_snapshot || 0) * 0.5),
+                      },
+                      {
+                        tag: 'Bayar Penuh',
+                        label: formatRupiah(Number(booking.total_amount || 0)),
+                        value: Number(booking.total_amount || 0),
+                      },
+                    ]
+                      .filter((chip) => chip.value > 0)
+                      .map((chip) => {
+                        const isActiveChip = Number(dpAmountInput) === chip.value;
+                        return (
+                          <motion.button
+                            key={chip.tag}
+                            type="button"
+                            whileHover={{ y: -1.5 }}
+                            whileTap={{ scale: 0.97 }}
+                            onClick={() => setDpAmountInput(String(chip.value))}
+                            className={`relative text-left px-3.5 py-2.5 rounded-xl border transition-colors overflow-hidden ${
+                              isActiveChip
+                                ? 'border-taupe-900 text-ivory-50 shadow-soft'
+                                : 'bg-ivory-50/80 hover:bg-champagne-100/80 border-champagne-200 text-taupe-800'
+                            }`}
+                          >
+                            {isActiveChip && (
+                              <motion.span
+                                layoutId="dp-quick-active"
+                                transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                                className="absolute inset-0 bg-gradient-to-br from-taupe-900 to-taupe-800"
+                              />
+                            )}
+                            <div className="relative z-10 flex items-center justify-between gap-1">
+                              <span
+                                className={`text-[10px] uppercase tracking-wider font-medium ${
+                                  isActiveChip ? 'text-gold-300' : 'text-taupe-400'
+                                }`}
+                              >
+                                {chip.tag}
+                              </span>
+                              {isActiveChip && (
+                                <Check className="w-3 h-3 text-gold-300 shrink-0" />
+                              )}
+                            </div>
+                            <span
+                              className={`relative z-10 block font-mono text-xs font-bold mt-0.5 ${
+                                isActiveChip ? 'text-ivory-50' : 'text-taupe-900'
+                              }`}
+                            >
+                              {chip.label}
+                            </span>
+                          </motion.button>
+                        );
+                      })}
+                  </div>
                 </div>
+
+                {Number(dpAmountInput) > 0 && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    className="flex items-center justify-between text-[11px] px-3 py-2 rounded-xl bg-champagne-50 border border-champagne-200 text-taupe-600"
+                  >
+                    <span>Estimasi sisa pelunasan saat acara:</span>
+                    <strong className="font-mono text-taupe-900">
+                      {formatRupiah(Math.max(0, Number(booking.total_amount || 0) - Number(dpAmountInput)))}
+                    </strong>
+                  </motion.div>
+                )}
               </div>
 
               <div className="space-y-4">
