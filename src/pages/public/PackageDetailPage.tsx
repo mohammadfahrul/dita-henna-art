@@ -143,9 +143,9 @@ export const PackageDetailPage: React.FC = () => {
               </span>
             </div>
             <div>
-              <span className="text-xs uppercase tracking-wider text-gold-600 block font-semibold">Down Payment (DP 50%)</span>
-              <span className="font-serif text-2xl font-bold text-gold-600">
-                <RollingNumber value={deposit} duration={0.75} formatValue={formatRupiah} />
+              <span className="text-xs uppercase tracking-wider text-gold-600 block font-semibold">Down Payment (DP)</span>
+              <span className="font-serif text-lg font-semibold text-gold-600">
+                Sesuai kesepakatan Admin
               </span>
             </div>
             <div className="md:text-right">

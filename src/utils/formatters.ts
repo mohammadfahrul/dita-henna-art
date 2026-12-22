@@ -115,7 +115,7 @@ export function buildBookingWhatsAppMessage(
         `• Kode Booking: ${booking.booking_code}\n` +
         `• Paket: ${booking.package_name_snapshot}\n` +
         `• Tanggal Acara: ${formattedDate}${booking.event_time ? ` (${booking.event_time} WITA)` : ''}\n\n` +
-        `Untuk mengunci jadwal resmi, silakan lakukan pembayaran *DP 50%* sebesar *${formatRupiah(booking.deposit_amount)}* ke rekening:\n` +
+        `Untuk mengunci jadwal resmi, silakan lakukan pembayaran *Down Payment (DP)* sesuai kesepakatan ke rekening:\n` +
         `• Bank: ${settings.bank_name}\n` +
         `• No. Rekening: ${settings.bank_account_number}\n` +
         `• Atas Nama: ${settings.bank_account_holder}\n\n` +

@@ -247,7 +247,7 @@ export const PackagesManagementPage: React.FC = () => {
                       {formatRupiah(pkg.price)}
                     </span>
                     <span className="text-[11px] text-taupe-400 block">
-                      DP 50%: <strong>{formatRupiah(pkg.price * 0.5)}</strong>
+                      DP: <strong>Sesuai Kesepakatan Admin</strong>
                     </span>
                   </div>
 

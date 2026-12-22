@@ -115,13 +115,13 @@ export const PackagesPage: React.FC = () => {
                         </div>
                         <div className="sm:text-right border-t sm:border-t-0 sm:border-l border-champagne-200 pt-3 sm:pt-0 sm:pl-5">
                           <span className="text-xs text-gold-600 font-semibold uppercase tracking-wider block">
-                            Down Payment (DP 50%):
+                            Down Payment (DP):
                           </span>
-                          <span className="font-serif text-xl font-bold text-gold-600">
-                            {formatRupiah(deposit)}
+                          <span className="font-serif text-base font-semibold text-gold-600">
+                            Sesuai kesepakatan Admin
                           </span>
                           <span className="text-[10px] text-taupe-400 block">
-                            *Hanya 50% harga paket utama
+                            *Dibayarkan setelah jadwal disetujui
                           </span>
                         </div>
                       </div>

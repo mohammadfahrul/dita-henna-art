@@ -689,7 +689,7 @@ export const BookingPage: React.FC = () => {
                             {formatRupiah(pkg.price)}
                           </span>
                           <span className="text-xs text-gold-600 font-medium">
-                            (DP 50%: {formatRupiah(pkg.price * 0.5)})
+                            (DP sesuai kesepakatan Admin)
                           </span>
                         </div>
 
@@ -1229,14 +1229,14 @@ export const BookingPage: React.FC = () => {
                 <div className="mt-3 p-4 rounded-xl bg-gold-50 border border-gold-300/80 space-y-1">
                   <div className="flex justify-between items-center">
                     <span className="text-xs font-bold uppercase tracking-wider text-gold-700">
-                      Down Payment (DP 50% Paket):
+                      Down Payment (DP):
                     </span>
-                    <span className="font-serif text-xl font-bold text-gold-700">
-                      {formatRupiah(depositAmount)}
+                    <span className="font-serif text-sm font-semibold text-gold-700">
+                      Sesuai kesepakatan dengan Admin
                     </span>
                   </div>
                   <p className="text-[11px] text-taupe-600 font-light leading-relaxed">
-                    *DP <strong>HANYA</strong> dihitung 50% dari harga paket utama. Jangan melakukan transfer pembayaran apapun sebelum permintaan booking disetujui oleh admin kami.
+                    *Jangan melakukan transfer pembayaran apapun sebelum permintaan booking disetujui oleh admin kami.
                   </p>
                 </div>
               </div>
@@ -1281,7 +1281,7 @@ export const BookingPage: React.FC = () => {
                 Total: <strong className="text-taupe-900">{formatRupiah(estimatedTotal)}</strong>
               </span>
               <span className="text-gold-700 font-semibold">
-                DP 50%: {formatRupiah(depositAmount)}
+                DP: Sesuai Kesepakatan Admin
               </span>
             </div>
           </div>

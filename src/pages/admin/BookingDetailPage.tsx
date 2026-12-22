@@ -330,13 +330,17 @@ export const BookingDetailPage: React.FC = () => {
         {/* DP Notice Box */}
         <div className="bg-champagne-100/70 p-4 rounded-2xl border border-champagne-300 text-right space-y-0.5">
           <span className="text-[10px] uppercase font-semibold text-gold-700 tracking-wider block">
-            Wajib DP 50% Paket
+            {['CONFIRMED', 'COMPLETED'].includes(booking.status) ? 'DP Terbayar' : 'Down Payment (DP)'}
           </span>
           <p className="font-serif text-2xl font-bold text-taupe-900">
-            {formatRupiah(booking.deposit_amount)}
+            {['CONFIRMED', 'COMPLETED'].includes(booking.status)
+              ? formatRupiah(booking.deposit_amount)
+              : 'Sesuai Kesepakatan'}
           </p>
           <span className="text-[11px] text-taupe-500 block">
-            Total Biaya: {formatRupiah(booking.total_amount)}
+            Total: {formatRupiah(booking.total_amount)}
+            {['CONFIRMED', 'COMPLETED'].includes(booking.status) &&
+              ` • Sisa: ${formatRupiah(booking.remaining_amount ?? Math.max(0, Number(booking.total_amount || 0) - Number(booking.deposit_amount || 0)))}`}
           </span>
         </div>
       </div>
@@ -832,13 +836,13 @@ export const BookingDetailPage: React.FC = () => {
                     onClick={() =>
                       handleQuickStatus(
                         'APPROVED',
-                        'Jadwal disetujui oleh admin. Silakan lakukan transfer DP 50% dan unggah bukti pembayarannya.'
+                        'Jadwal disetujui oleh admin. Silakan lakukan transfer DP sesuai kesepakatan dan unggah bukti pembayarannya.'
                       )
                     }
                     className="w-full btn-gold py-3 text-xs font-semibold flex items-center justify-center gap-2 disabled:opacity-50"
                   >
                     <CheckCircle2 className="w-4 h-4" />
-                    <span>{isUpdating ? 'Memproses...' : 'Terima & Minta DP 50%'}</span>
+                    <span>{isUpdating ? 'Memproses...' : 'Terima & Minta DP'}</span>
                   </button>
 
                   {!confirmRejectMode ? (
@@ -886,7 +890,7 @@ export const BookingDetailPage: React.FC = () => {
               {booking.status === 'APPROVED' && (
                 <div className="space-y-2.5">
                   <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-900">
-                    Booking sudah <strong>Disetujui</strong>. Menunggu klien mengunggah bukti transfer DP 50%.
+                    Booking sudah <strong>Disetujui</strong>. Menunggu klien mengunggah bukti transfer DP sesuai kesepakatan.
                   </div>
                   <button
                     type="button"
@@ -894,7 +898,7 @@ export const BookingDetailPage: React.FC = () => {
                     onClick={() =>
                       handleQuickStatus(
                         'CONFIRMED',
-                        'DP 50% telah diterima dan diverifikasi. Jadwal acara resmi dikunci.'
+                        'DP telah diterima dan diverifikasi. Jadwal acara resmi dikunci.'
                       )
                     }
                     className="w-full btn-gold py-2.5 text-xs font-semibold flex items-center justify-center gap-2 disabled:opacity-50"
@@ -920,7 +924,7 @@ export const BookingDetailPage: React.FC = () => {
                     onClick={() =>
                       handleQuickStatus(
                         'CONFIRMED',
-                        'Bukti transfer DP 50% valid dan dana telah masuk. Jadwal resmi dikunci.'
+                        'Bukti transfer DP valid dan dana telah masuk. Jadwal resmi dikunci.'
                       )
                     }
                     className="w-full btn-gold py-3 text-xs font-semibold flex items-center justify-center gap-2 disabled:opacity-50"

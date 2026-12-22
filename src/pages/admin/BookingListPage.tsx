@@ -191,7 +191,7 @@ export const BookingListPage: React.FC = () => {
     setTargetStatus(status);
     setAdminNotes(
       status === 'APPROVED'
-        ? 'Permintaan booking disetujui. Silakan lakukan pembayaran DP 50% untuk mengunci jadwal.'
+        ? 'Permintaan booking disetujui. Silakan lakukan pembayaran DP sesuai kesepakatan untuk mengunci jadwal.'
         : status === 'REJECTED'
         ? 'Mohon maaf jadwal pada tanggal tersebut sudah penuh terisi.'
         : ''
@@ -259,13 +259,13 @@ export const BookingListPage: React.FC = () => {
       const ok = await paymentService.verifyPayment(
         selectedReceiptPayment.id,
         'VERIFIED',
-        'Pembayaran DP 50% telah diverifikasi melalui Daftar Booking.'
+        'Pembayaran DP telah diverifikasi melalui Daftar Booking.'
       );
       if (ok) {
         await bookingService.updateStatus(
           selectedReceiptBooking.booking_code,
           'CONFIRMED',
-          'Pembayaran DP 50% telah diverifikasi. Jadwal resmi dikunci!'
+          `Pembayaran DP sebesar ${formatRupiah(selectedReceiptPayment.amount)} telah diverifikasi. Jadwal resmi dikunci!`
         );
         success(
           `Resi ${formatReceiptCode(selectedReceiptPayment)} terverifikasi & jadwal ${selectedReceiptBooking.booking_code} dikunci.`
@@ -534,7 +534,11 @@ export const BookingListPage: React.FC = () => {
                         </span>
                         <span className="font-bold text-gold-700">{formatRupiah(b.total_amount)}</span>
                         <span className="text-[10px] text-taupe-500 block">
-                          DP 50%: {formatRupiah(b.deposit_amount)}
+                          {['CONFIRMED', 'COMPLETED'].includes(b.status)
+                            ? `DP Terbayar: ${formatRupiah(b.deposit_amount)}`
+                            : dpPayment
+                              ? `Nominal Resi: ${formatRupiah(dpPayment.amount)}`
+                              : 'DP: Sesuai Kesepakatan'}
                         </span>
                       </div>
 
@@ -610,7 +614,7 @@ export const BookingListPage: React.FC = () => {
                   <th className="py-3.5 px-4">Pelanggan</th>
                   <th className="py-3.5 px-4">Tanggal & Waktu Acara</th>
                   <th className="py-3.5 px-4">Paket & Total</th>
-                  <th className="py-3.5 px-4">Wajib DP (50%)</th>
+                  <th className="py-3.5 px-4">Down Payment (DP)</th>
                   <th className="py-3.5 px-4">Status</th>
                   <th className="py-3.5 px-4 text-right">Aksi</th>
                 </tr>

@@ -183,18 +183,32 @@ export const paymentService = {
 
   /**
    * Verify or Reject payment (Admin Finance)
+   * Supports optional verifiedAmount so admin can adjust the received DP amount
+   * and automatically recalculate booking deposit_amount & remaining_amount.
    */
   async verifyPayment(
     paymentId: string,
     status: PaymentStatus,
     adminNotes?: string,
-    rejectedReason?: string
+    rejectedReason?: string,
+    verifiedAmount?: number
   ): Promise<boolean> {
+    const cleanAmount =
+      typeof verifiedAmount === 'number' && Number.isFinite(verifiedAmount) && verifiedAmount > 0
+        ? Math.round(verifiedAmount)
+        : undefined;
+
     const existing = await readLocalPaymentsList();
+    let targetBookingId: string | undefined;
+    let targetBookingCode: string | undefined;
+
     const updated = existing.map((p: any) => {
       if (p.id === paymentId) {
+        targetBookingId = p.booking_id;
+        targetBookingCode = p.bookings?.booking_code || p.booking_code;
         return {
           ...p,
+          ...(cleanAmount !== undefined ? { amount: cleanAmount } : {}),
           status,
           notes: adminNotes || p.notes,
           rejected_reason: rejectedReason || p.rejected_reason,
@@ -208,18 +222,91 @@ export const paymentService = {
 
     if (isSupabaseConfigured) {
       try {
-        await supabase
+        const updatePayload: Record<string, any> = {
+          status,
+          notes: adminNotes,
+          rejected_reason: rejectedReason,
+          verified_at: status === 'VERIFIED' ? new Date().toISOString() : null,
+          updated_at: new Date().toISOString(),
+        };
+        if (cleanAmount !== undefined) {
+          updatePayload.amount = cleanAmount;
+        }
+
+        const { data: updatedRow } = await supabase
           .from('payments')
-          .update({
-            status,
-            notes: adminNotes,
-            rejected_reason: rejectedReason,
-            verified_at: status === 'VERIFIED' ? new Date().toISOString() : null,
-            updated_at: new Date().toISOString(),
-          })
-          .eq('id', paymentId);
+          .update(updatePayload)
+          .eq('id', paymentId)
+          .select('booking_id')
+          .maybeSingle();
+
+        const bookingIdForRecalc = updatedRow?.booking_id || targetBookingId;
+
+        // Recalculate total verified DP & remaining_amount on the parent booking
+        if (status === 'VERIFIED' && bookingIdForRecalc) {
+          const [{ data: bookingRow }, { data: verifiedPayments }] = await Promise.all([
+            supabase
+              .from('bookings')
+              .select('id, total_amount')
+              .eq('id', bookingIdForRecalc)
+              .maybeSingle(),
+            supabase
+              .from('payments')
+              .select('amount')
+              .eq('booking_id', bookingIdForRecalc)
+              .eq('status', 'VERIFIED'),
+          ]);
+
+          if (bookingRow) {
+            const totalPaid = (verifiedPayments || []).reduce(
+              (sum, row: any) => sum + Number(row.amount || 0),
+              0
+            );
+            const nextRemaining = Math.max(0, Number(bookingRow.total_amount || 0) - totalPaid);
+            await supabase
+              .from('bookings')
+              .update({
+                deposit_amount: totalPaid,
+                remaining_amount: nextRemaining,
+                updated_at: new Date().toISOString(),
+              })
+              .eq('id', bookingRow.id);
+          }
+        }
       } catch (err) {
         console.warn('Supabase verifyPayment warning:', err);
+      }
+    }
+
+    // Also sync local bookings cache if present
+    if (status === 'VERIFIED' && (targetBookingId || targetBookingCode)) {
+      try {
+        const localBookings = JSON.parse(localStorage.getItem('dita_local_bookings') || '[]');
+        const totalLocalPaid = updated
+          .filter(
+            (p: any) =>
+              p.status === 'VERIFIED' &&
+              ((targetBookingId && p.booking_id === targetBookingId) ||
+                (targetBookingCode && (p.booking_code === targetBookingCode || p.bookings?.booking_code === targetBookingCode)))
+          )
+          .reduce((sum: number, p: any) => sum + Number(p.amount || 0), 0);
+
+        const nextBookings = localBookings.map((b: any) => {
+          const matches =
+            (targetBookingId && b.id === targetBookingId) ||
+            (targetBookingCode && b.booking_code === targetBookingCode);
+          if (!matches) return b;
+          const totalAmt = Number(b.total_amount || 0);
+          return {
+            ...b,
+            deposit_amount: totalLocalPaid,
+            remaining_amount: Math.max(0, totalAmt - totalLocalPaid),
+            updated_at: new Date().toISOString(),
+          };
+        });
+        localStorage.setItem('dita_local_bookings', JSON.stringify(nextBookings));
+      } catch {
+        // ignore local sync error
       }
     }
 

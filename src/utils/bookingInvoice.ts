@@ -238,8 +238,8 @@ export function openPrintableBookingInvoice(
         <strong>${escapeHtml(formatRupiah(totalAmount + transportCost))}</strong>
       </div>
       <div class="summary-row">
-        <span>Down Payment (DP 50% Paket Utama) ${isDpPaid ? '— LUNAS' : ''}</span>
-        <strong>${escapeHtml(formatRupiah(depositAmount))}</strong>
+        <span>Down Payment (DP) ${isDpPaid ? '— TERVERIFIKASI' : '(Sesuai Kesepakatan Admin)'}</span>
+        <strong>${isDpPaid ? escapeHtml(formatRupiah(depositAmount)) : 'Menunggu DP'}</strong>
       </div>
       <div class="summary-row summary-total">
         <span>Sisa Pelunasan saat Acara</span>

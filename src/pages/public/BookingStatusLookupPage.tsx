@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
-import { Search, ShieldCheck, CheckCircle2, Clock, AlertCircle, Calendar, Upload, MessageCircle, Loader2, Star, PenLine, Printer, CalendarClock, X, History } from 'lucide-react';
+import { Search, ShieldCheck, CheckCircle2, Clock, AlertCircle, Calendar, Upload, MessageCircle, Loader2, Star, PenLine, Printer, CalendarClock, X, History, Copy, Check, CreditCard } from 'lucide-react';
 import { bookingService } from '@/services/bookingService';
 import { paymentService } from '@/services/paymentService';
 import { settingsService, DEFAULT_SETTINGS, SystemSettings } from '@/services/settingsService';
@@ -37,6 +37,8 @@ export const BookingStatusLookupPage: React.FC = () => {
   const [pendingProofPreview, setPendingProofPreview] = useState<string | null>(null);
   const [pendingProofFileName, setPendingProofFileName] = useState<string>('');
   const [pendingProofNotes, setPendingProofNotes] = useState<string>('');
+  const [dpAmountInput, setDpAmountInput] = useState<string>('');
+  const [copiedAccount, setCopiedAccount] = useState(false);
   const [isPreparingProof, setIsPreparingProof] = useState(false);
   const [isSubmittingProof, setIsSubmittingProof] = useState(false);
   const [settings, setSettings] = useState<SystemSettings>(DEFAULT_SETTINGS);
@@ -181,26 +183,44 @@ export const BookingStatusLookupPage: React.FC = () => {
     setPendingProofNotes('');
   };
 
+  const handleCopyBankAccount = async () => {
+    const accNum = (settings.bank_account_number || '').trim();
+    if (!accNum) return;
+    try {
+      await navigator.clipboard.writeText(accNum);
+      setCopiedAccount(true);
+      success('Nomor rekening berhasil disalin.');
+      window.setTimeout(() => setCopiedAccount(false), 2500);
+    } catch {
+      error('Gagal menyalin nomor rekening. Silakan salin manual.');
+    }
+  };
+
   const handleConfirmUploadProof = async () => {
     if (!booking || !pendingProofPreview) return;
+    const numericAmount = Number(String(dpAmountInput || '').replace(/\D/g, ''));
+    if (!Number.isFinite(numericAmount) || numericAmount < 10000) {
+      error('Masukkan nominal DP yang ditransfer (minimal Rp 10.000).');
+      return;
+    }
 
     setIsSubmittingProof(true);
     try {
       await paymentService.recordPayment({
         booking_id: booking.id || booking.booking_code,
         booking_code: booking.booking_code,
-        amount: booking.deposit_amount,
+        amount: numericAmount,
         payment_method: 'BANK_TRANSFER',
         proof_file_url: pendingProofPreview,
         notes: pendingProofNotes.trim()
-          ? `Transfer DP 50% via Website Pelanggan (${pendingProofNotes.trim()})`
-          : 'Transfer DP 50% via Website Pelanggan',
+          ? `Transfer DP ${formatRupiah(numericAmount)} via Website (${pendingProofNotes.trim()})`
+          : `Transfer DP ${formatRupiah(numericAmount)} via Website`,
       });
 
       await bookingService.updateStatus(
         booking.id || booking.booking_code,
         'DP_VERIFICATION',
-        'Client telah mengunggah bukti transfer DP.'
+        `Client telah mengunggah bukti transfer DP sebesar ${formatRupiah(numericAmount)}.`
       );
 
       setBooking((prev: any) => ({
@@ -212,6 +232,7 @@ export const BookingStatusLookupPage: React.FC = () => {
       setPendingProofPreview(null);
       setPendingProofFileName('');
       setPendingProofNotes('');
+      setDpAmountInput('');
       success('Bukti transfer DP berhasil dikirim! Tim admin akan segera memverifikasi pembayaran Anda.');
     } catch (err: any) {
       error(err.message || 'Gagal mengunggah bukti transfer.');
@@ -517,51 +538,168 @@ export const BookingStatusLookupPage: React.FC = () => {
               </div>
             )}
             <div className="pt-2 border-t border-champagne-200 flex justify-between font-bold text-taupe-900 text-sm">
-              <span>Down Payment (DP 50% Paket):</span>
-              <span className="text-gold-600 font-serif text-base">{formatRupiah(booking.deposit_amount)}</span>
+              <span>Total Biaya Layanan:</span>
+              <span className="font-serif text-base text-taupe-900">{formatRupiah(booking.total_amount)}</span>
             </div>
+            {['CONFIRMED', 'COMPLETED'].includes(booking.status) ? (
+              <>
+                <div className="flex justify-between text-emerald-700 font-semibold">
+                  <span>DP Terbayar (Terverifikasi):</span>
+                  <span>{formatRupiah(booking.deposit_amount)}</span>
+                </div>
+                <div className="flex justify-between text-gold-700 font-bold">
+                  <span>Sisa Pelunasan:</span>
+                  <span>{formatRupiah(booking.remaining_amount ?? Math.max(0, Number(booking.total_amount || 0) - Number(booking.deposit_amount || 0)))}</span>
+                </div>
+              </>
+            ) : (
+              <div className="flex justify-between text-gold-700 font-medium">
+                <span>Down Payment (DP):</span>
+                <span>Sesuai kesepakatan dengan Admin</span>
+              </div>
+            )}
             <p className="text-[10px] text-taupe-400 pt-1">
-              *DP dihitung 50% dari harga paket utama saja. Biaya tambahan & transport dilunasi saat acara.
+              *Nominal DP mengikuti kesepakatan bersama Admin. Sisa biaya layanan &amp; transport dilunasi saat acara.
             </p>
           </div>
 
           {/* If Approved: Upload DP Proof Section */}
           {booking.status === 'APPROVED' && (
-            <div className="p-6 rounded-2xl bg-emerald-50 border border-emerald-200 space-y-4">
-              <div className="space-y-1">
-                <h4 className="font-serif text-lg font-semibold text-emerald-950">
-                  Permintaan Booking Telah Disetujui!
+            <div className="p-5 sm:p-6 rounded-3xl bg-gradient-to-br from-ivory-50 via-champagne-100/70 to-white border border-gold-300/80 shadow-soft space-y-5">
+              <div className="space-y-1.5">
+                <span className="badge-gold text-[10px]">Pembayaran Down Payment</span>
+                <h4 className="font-serif text-xl font-medium text-taupe-900">
+                  Permintaan Booking Telah Disetujui
                 </h4>
-                <p className="text-xs text-emerald-800 leading-relaxed font-light">
-                  Silakan mentransfer Down Payment sebesar <strong>{formatRupiah(booking.deposit_amount)}</strong> ke rekening resmi kami untuk mengunci tanggal acara:
+                <p className="text-xs text-taupe-600 leading-relaxed font-light">
+                  Silakan transfer DP sesuai nominal yang telah disepakati bersama Admin ke rekening resmi studio di bawah ini untuk mengunci jadwal acara Anda:
                 </p>
-                <div className="bg-white p-4 rounded-xl border border-emerald-300 text-xs text-taupe-900 font-mono mt-2 space-y-1.5">
-                  <p>Bank: <strong>{settings.bank_name}</strong></p>
-                  <p>No. Rekening: <strong>{settings.bank_account_number}</strong></p>
-                  <p>Atas Nama: <strong>{settings.bank_account_holder}</strong></p>
+              </div>
+
+              {/* Luxury Bank Account Card with Copy Button */}
+              <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-taupe-900 via-taupe-800 to-taupe-900 text-ivory-50 p-5 border border-gold-500/40 shadow-soft-lg">
+                <div className="absolute -right-8 -top-8 w-32 h-32 rounded-full bg-gold-500/10 blur-2xl pointer-events-none" />
+                <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="space-y-1.5">
+                    <div className="inline-flex items-center gap-1.5 text-[10px] uppercase tracking-[0.2em] text-gold-300 font-semibold">
+                      <CreditCard className="w-3.5 h-3.5" />
+                      <span>{settings.bank_name}</span>
+                    </div>
+                    <p className="font-mono text-xl sm:text-2xl font-bold tracking-wider text-ivory-50 select-all">
+                      {settings.bank_account_number}
+                    </p>
+                    <p className="text-xs text-taupe-300 font-light">
+                      a.n. <strong className="text-ivory-100 font-medium">{settings.bank_account_holder}</strong>
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={handleCopyBankAccount}
+                    className={`px-4 py-2.5 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-all shrink-0 ${
+                      copiedAccount
+                        ? 'bg-emerald-500 text-white shadow-soft'
+                        : 'bg-gold-500 hover:bg-gold-400 text-taupe-950 shadow-gold-glow'
+                    }`}
+                  >
+                    {copiedAccount ? (
+                      <>
+                        <Check className="w-3.5 h-3.5" />
+                        <span>Tersalin</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3.5 h-3.5" />
+                        <span>Salin No. Rekening</span>
+                      </>
+                    )}
+                  </button>
                 </div>
               </div>
 
-              <div className="pt-2 space-y-4">
+              {/* Quick DP Amount Selection & Input */}
+              <div className="bg-white p-4 sm:p-5 rounded-2xl border border-champagne-200 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="text-xs font-semibold text-taupe-800 block">
+                    Nominal DP yang Ditransfer (Rp):
+                  </label>
+                  <span className="text-[11px] text-taupe-400">
+                    Total Acara: {formatRupiah(booking.total_amount)}
+                  </span>
+                </div>
+
+                <div className="relative">
+                  <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-taupe-500">
+                    Rp
+                  </span>
+                  <input
+                    type="number"
+                    min={10000}
+                    step={5000}
+                    value={dpAmountInput}
+                    onChange={(e) => setDpAmountInput(e.target.value)}
+                    placeholder="Masukkan nominal transfer sesuai kesepakatan..."
+                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-champagne-300 focus:border-gold-500 focus:outline-none text-sm font-mono font-bold text-taupe-900 bg-ivory-50/50"
+                  />
+                </div>
+
+                {/* Quick-Tap Nominal Chips */}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[10px] text-taupe-400 mr-1">Pilih cepat:</span>
+                  {[
+                    { label: 'Rp 100.000', value: 100000 },
+                    { label: 'Rp 200.000', value: 200000 },
+                    { label: 'Rp 300.000', value: 300000 },
+                    {
+                      label: `50% (${formatRupiah(Math.round(Number(booking.package_price_snapshot || 0) * 0.5))})`,
+                      value: Math.round(Number(booking.package_price_snapshot || 0) * 0.5),
+                    },
+                    {
+                      label: `Lunas (${formatRupiah(Number(booking.total_amount || 0))})`,
+                      value: Number(booking.total_amount || 0),
+                    },
+                  ]
+                    .filter((chip) => chip.value > 0)
+                    .map((chip) => {
+                      const isActiveChip = Number(dpAmountInput) === chip.value;
+                      return (
+                        <button
+                          key={chip.label}
+                          type="button"
+                          onClick={() => setDpAmountInput(String(chip.value))}
+                          className={`px-2.5 py-1 rounded-full text-[11px] font-medium border transition-colors ${
+                            isActiveChip
+                              ? 'bg-gold-500 text-taupe-950 border-gold-500 font-semibold'
+                              : 'bg-champagne-50 hover:bg-champagne-100 text-taupe-700 border-champagne-300'
+                          }`}
+                        >
+                          {chip.label}
+                        </button>
+                      );
+                    })}
+                </div>
+              </div>
+
+              <div className="space-y-4">
                 {!pendingProofPreview ? (
                   <div>
-                    <label className="text-xs font-semibold text-emerald-900 block mb-2">
-                      Pilih Foto / Screenshot Bukti Transfer DP:
+                    <label className="text-xs font-semibold text-taupe-800 block mb-2">
+                      Unggah Foto / Screenshot Bukti Transfer DP:
                     </label>
-                    <label className="flex flex-col items-center justify-center gap-2 p-5 rounded-xl border-2 border-dashed border-emerald-300 bg-white/80 hover:bg-white hover:border-emerald-500 transition-all cursor-pointer text-center">
+                    <label className="flex flex-col items-center justify-center gap-2 p-5 rounded-2xl border-2 border-dashed border-gold-300 bg-white/80 hover:bg-white hover:border-gold-500 transition-all cursor-pointer text-center">
                       {isPreparingProof ? (
                         <>
-                          <Loader2 className="w-6 h-6 text-emerald-600 animate-spin" />
-                          <span className="text-xs font-medium text-emerald-900">Memproses gambar...</span>
+                          <Loader2 className="w-6 h-6 text-gold-600 animate-spin" />
+                          <span className="text-xs font-medium text-taupe-800">Memproses gambar...</span>
                         </>
                       ) : (
                         <>
-                          <Upload className="w-6 h-6 text-emerald-600" />
-                          <span className="text-xs font-semibold text-emerald-950">
+                          <Upload className="w-6 h-6 text-gold-600" />
+                          <span className="text-xs font-semibold text-taupe-900">
                             Klik untuk memilih foto bukti transfer
                           </span>
-                          <span className="text-[11px] text-emerald-700">
-                            Anda dapat meninjau foto terlebih dahulu sebelum dikirim ke admin.
+                          <span className="text-[11px] text-taupe-500">
+                            Anda dapat meninjau foto &amp; nominal terlebih dahulu sebelum dikirim ke admin.
                           </span>
                         </>
                       )}
@@ -575,10 +713,10 @@ export const BookingStatusLookupPage: React.FC = () => {
                     </label>
                   </div>
                 ) : (
-                  <div className="p-4 rounded-2xl bg-white border border-emerald-300 space-y-4 shadow-soft">
-                    <div className="flex items-center justify-between gap-2 border-b border-emerald-100 pb-2">
+                  <div className="p-4 rounded-2xl bg-white border border-gold-300 space-y-4 shadow-soft">
+                    <div className="flex items-center justify-between gap-2 border-b border-champagne-200 pb-2">
                       <div>
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 block">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-gold-700 block">
                           Konfirmasi Pengiriman Bukti DP
                         </span>
                         <p className="text-xs font-medium text-taupe-900 truncate max-w-[240px] sm:max-w-sm">
@@ -620,7 +758,12 @@ export const BookingStatusLookupPage: React.FC = () => {
 
                     <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900">
                       Pastikan foto bukti transfer terlihat jelas dengan nominal{' '}
-                      <strong>{formatRupiah(booking.deposit_amount)}</strong> sebelum menekan tombol kirim.
+                      <strong>
+                        {Number(dpAmountInput) > 0
+                          ? formatRupiah(Number(dpAmountInput))
+                          : '(isi nominal di atas terlebih dahulu)'}
+                      </strong>{' '}
+                      sebelum menekan tombol kirim.
                     </div>
 
                     <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-2">

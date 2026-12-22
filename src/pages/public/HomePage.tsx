@@ -367,7 +367,7 @@ export const HomePage: React.FC = () => {
                         {formatRupiah(pkg.price)}
                       </span>
                       <span className="text-[11px] text-gold-600 block font-medium mt-0.5">
-                        DP 50%: {formatRupiah(deposit)}
+                        DP sesuai kesepakatan Admin
                       </span>
                     </div>
 

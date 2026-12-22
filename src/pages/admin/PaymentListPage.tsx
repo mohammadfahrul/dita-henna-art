@@ -39,6 +39,7 @@ export const PaymentListPage: React.FC = () => {
   const [settings, setSettings] = useState<SystemSettings>(DEFAULT_SETTINGS);
   const [verifyModalOpen, setVerifyModalOpen] = useState(false);
   const [adminNotes, setAdminNotes] = useState('');
+  const [verifiedAmountInput, setVerifiedAmountInput] = useState<string>('');
   const [rejectionReason, setRejectionReason] = useState('');
   const [confirmRejectMode, setConfirmRejectMode] = useState(false);
   const [proofZoomOpen, setProofZoomOpen] = useState(false);
@@ -107,7 +108,8 @@ export const PaymentListPage: React.FC = () => {
     const code = getPaymentBookingCode(payment);
     setSelectedPayment(payment);
     setResolvedProofImgUrl(payment.proof_file_url || null);
-    setAdminNotes(payment.notes || 'Pembayaran DP 50% telah diverifikasi dan masuk ke rekening bank.');
+    setVerifiedAmountInput(String(payment.amount || ''));
+    setAdminNotes(payment.notes || 'Pembayaran DP telah diverifikasi dan masuk ke rekening bank.');
     setRejectionReason('');
     setConfirmRejectMode(false);
     setProofZoomOpen(false);
@@ -150,12 +152,15 @@ export const PaymentListPage: React.FC = () => {
     setIsProcessing(true);
     const code = getPaymentBookingCode(selectedPayment);
 
+    const finalVerifiedAmount = Number(String(verifiedAmountInput || '').replace(/\D/g, '')) || selectedPayment.amount;
+
     try {
       const ok = await paymentService.verifyPayment(
         selectedPayment.id,
         status,
         adminNotes,
-        rejectionReason
+        rejectionReason,
+        status === 'VERIFIED' ? finalVerifiedAmount : undefined
       );
 
       if (ok) {
@@ -164,7 +169,7 @@ export const PaymentListPage: React.FC = () => {
           await bookingService.updateStatus(
             code,
             'CONFIRMED',
-            `DP sebesar ${formatRupiah(selectedPayment.amount)} terverifikasi. Booking resmi terkonfirmasi.`
+            `DP sebesar ${formatRupiah(finalVerifiedAmount)} terverifikasi. Booking resmi terkonfirmasi.`
           );
           success(`Pembayaran diverifikasi! Booking ${code} otomatis CONFIRMED.`);
         } else {
@@ -566,17 +571,30 @@ export const PaymentListPage: React.FC = () => {
             )}
 
             {/* Transaction Data */}
-            <div className="grid grid-cols-2 gap-3 text-xs bg-champagne-50 p-4 rounded-2xl border border-champagne-200">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs bg-champagne-50 p-4 rounded-2xl border border-champagne-200">
               <div>
-                <span className="text-taupe-400 block text-[10px]">Nominal Transfer</span>
-                <p className="font-mono font-bold text-base text-gold-700">
-                  {formatRupiah(selectedPayment.amount)}
-                </p>
+                <span className="text-taupe-500 block text-[10px] font-semibold uppercase mb-1">
+                  Nominal DP Diterima (Rp)
+                </span>
+                {selectedPayment.status === 'PENDING' ? (
+                  <input
+                    type="number"
+                    min={0}
+                    step={5000}
+                    value={verifiedAmountInput}
+                    onChange={(e) => setVerifiedAmountInput(e.target.value)}
+                    className="w-full px-3 py-1.5 rounded-xl bg-white border border-champagne-300 focus:border-gold-500 focus:outline-none font-mono font-bold text-sm text-gold-700"
+                  />
+                ) : (
+                  <p className="font-mono font-bold text-base text-gold-700">
+                    {formatRupiah(selectedPayment.amount)}
+                  </p>
+                )}
               </div>
               <div>
                 <span className="text-taupe-400 block text-[10px]">Metode Pembayaran</span>
-                <p className="font-semibold text-taupe-900">
-                  {selectedPayment.payment_method === 'BANK_TRANSFER' ? 'Transfer Bank BCA' : selectedPayment.payment_method}
+                <p className="font-semibold text-taupe-900 mt-1">
+                  {selectedPayment.payment_method === 'BANK_TRANSFER' ? 'Transfer Bank' : selectedPayment.payment_method}
                 </p>
               </div>
             </div>

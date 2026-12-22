@@ -146,7 +146,7 @@ export const BookingSuccessPage: React.FC = () => {
           <AlertCircle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
           <div className="text-xs text-amber-900 leading-relaxed font-light">
             <strong className="font-semibold block text-amber-950">Penting: Jangan Transfer DP Sekarang</strong>
-            Admin kami akan meninjau jadwal dan ketersediaan slot terlebih dahulu. Anda hanya akan diminta mentransfer DP 50% setelah admin mengubah status booking menjadi <strong>APPROVED</strong>.
+            Admin kami akan meninjau jadwal dan ketersediaan slot terlebih dahulu. Anda hanya akan diminta mentransfer DP sesuai kesepakatan setelah admin mengubah status booking menjadi <strong>APPROVED</strong>.
           </div>
         </div>
 
