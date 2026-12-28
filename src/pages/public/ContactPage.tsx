@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import { settingsService, DEFAULT_SETTINGS, SystemSettings } from '@/services/settingsService';
 import { notificationService } from '@/services/adminOpsService';
-import { createWhatsAppLink, parseSocialLink, formatWhatsAppNumber } from '@/utils/formatters';
+import { createWhatsAppLink, parseSocialLink, formatWhatsAppNumber, formatDisplayWhatsApp } from '@/utils/formatters';
 import { useToast } from '@/context/ToastContext';
 import { ScrollWordHeading } from '@/components/common/ScrollWordHeading';
 import { MotionCard } from '@/components/common/MotionCard';
@@ -103,12 +103,10 @@ export const ContactPage: React.FC = () => {
                   <div className="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
                     <MessageCircle className="w-6 h-6" />
                   </div>
-                  <div>
+                  <div className="min-w-0 flex-1">
                     <span className="text-xs text-taupe-400 uppercase tracking-wider block">WhatsApp Official</span>
-                    <p className="font-medium text-taupe-900">
-                      {settings.whatsapp_number === '6285796603940'
-                        ? '0857-9660-3940 (+62 857-9660-3940)'
-                        : `+${settings.whatsapp_number}`}
+                    <p className="font-medium text-taupe-900 truncate">
+                      {formatDisplayWhatsApp(settings.whatsapp_number)}
                     </p>
                     <span className="text-xs text-emerald-600">Klik untuk langsung chat</span>
                   </div>
@@ -125,10 +123,10 @@ export const ContactPage: React.FC = () => {
                   <div className="w-12 h-12 rounded-xl bg-pink-50 text-pink-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
                     <Instagram className="w-6 h-6" />
                   </div>
-                  <div>
+                  <div className="min-w-0 flex-1">
                     <span className="text-xs text-taupe-400 uppercase tracking-wider block">Instagram</span>
-                    <p className="font-medium text-taupe-900">{igSocial.displayName}</p>
-                    <span className="text-xs text-pink-600">Lihat update feed & stories harian</span>
+                    <p className="font-medium text-taupe-900 truncate">{igSocial.displayName}</p>
+                    <span className="text-xs text-pink-600">Lihat update feed &amp; stories harian</span>
                   </div>
                 </a>
               </MotionCard>
@@ -143,10 +141,10 @@ export const ContactPage: React.FC = () => {
                   <div className="w-12 h-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
                     <Facebook className="w-6 h-6" />
                   </div>
-                  <div>
+                  <div className="min-w-0 flex-1">
                     <span className="text-xs text-taupe-400 uppercase tracking-wider block">Facebook Page</span>
-                    <p className="font-medium text-taupe-900">{fbSocial.displayName}</p>
-                    <span className="text-xs text-blue-600">Galeri album & ulasan klien</span>
+                    <p className="font-medium text-taupe-900 truncate">{fbSocial.displayName}</p>
+                    <span className="text-xs text-blue-600">Galeri album &amp; ulasan klien</span>
                   </div>
                 </a>
               </MotionCard>

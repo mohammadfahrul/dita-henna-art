@@ -93,6 +93,36 @@ export function formatWhatsAppNumber(phone: string): string {
 }
 
 /**
+ * Format an Indonesian WhatsApp number cleanly for public display, e.g.:
+ * "0857-9660-3940 (+62 857-9660-3940)"
+ */
+export function formatDisplayWhatsApp(rawPhone: string | undefined): string {
+  const digits = formatWhatsAppNumber(rawPhone || '085796603940');
+  if (!digits.startsWith('62')) return rawPhone || digits;
+
+  const localDigits = '0' + digits.slice(2);
+  const intlBody = digits.slice(2);
+
+  const chunkNumber = (num: string): string => {
+    if (num.length >= 10 && num.length <= 13) {
+      const p1 = num.slice(0, 4);
+      const p2 = num.slice(4, 8);
+      const p3 = num.slice(8);
+      return `${p1}-${p2}-${p3}`;
+    }
+    return num;
+  };
+
+  const formattedLocal = chunkNumber(localDigits);
+  const formattedIntlBody =
+    intlBody.length >= 9 && intlBody.length <= 12
+      ? `${intlBody.slice(0, 3)}-${intlBody.slice(3, 7)}-${intlBody.slice(7)}`
+      : intlBody;
+
+  return `${formattedLocal} (+62 ${formattedIntlBody})`;
+}
+
+/**
  * Build WhatsApp click-to-chat URL with prefilled text
  */
 export function createWhatsAppLink(phoneNumber: string, message: string): string {
@@ -209,8 +239,30 @@ export function getImageFrameStyle(frame?: { zoom?: number; posX?: number; posY?
 }
 
 /**
+ * Format a slug/username segment into a clean human-readable account name.
+ * e.g. "dita.henna.art" -> "Dita Henna Art"
+ */
+function formatReadableSocialName(raw: string): string {
+  const cleaned = decodeURIComponent(raw)
+    .replace(/^@/, '')
+    .replace(/[._-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (!cleaned) return '';
+
+  return cleaned
+    .split(' ')
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ');
+}
+
+/**
  * Parse a social media URL or handle into a clickable URL and clean account display name.
- * e.g. "https://www.instagram.com/dita.henna/?igsh=..." -> { url: "...", displayName: "@dita.henna" }
+ * Supports:
+ * - Custom label syntax: "Dita Henna Art | https://www.facebook.com/share/..."
+ * - Instagram URLs / handles: "@dita.henna"
+ * - Facebook URLs (including /share/, /people/Name/id, profile.php, slug URLs)
  */
 export function parseSocialLink(
   rawInput: string | undefined,
@@ -225,9 +277,24 @@ export function parseSocialLink(
       : { url: `https://facebook.com/${encodeURIComponent(defaultHandle)}`, displayName: defaultHandle };
   }
 
+  // Support optional "Display Name | URL" syntax
+  if (input.includes('|')) {
+    const [customLabelRaw, customUrlRaw] = input.split('|').map((s) => s.trim());
+    if (customUrlRaw) {
+      const parsedUrl = /^https?:\/\//i.test(customUrlRaw) ? customUrlRaw : `https://${customUrlRaw}`;
+      const displayName =
+        platform === 'instagram'
+          ? customLabelRaw.startsWith('@')
+            ? customLabelRaw
+            : `@${customLabelRaw}`
+          : customLabelRaw || defaultHandle;
+      return { url: parsedUrl, displayName };
+    }
+  }
+
   const looksLikeUrl =
     /^https?:\/\//i.test(input) ||
-    /^(www\.)?(instagram\.com|instagr\.am|facebook\.com|fb\.com)\//i.test(input);
+    /^((www|m)\.)?(instagram\.com|instagr\.am|facebook\.com|fb\.com)\//i.test(input);
 
   if (looksLikeUrl) {
     const fullUrl = /^https?:\/\//i.test(input) ? input : `https://${input}`;
@@ -238,20 +305,38 @@ export function parseSocialLink(
         .map((s) => s.trim())
         .filter(Boolean);
 
-      let accountName = segments[0] || '';
-      if (accountName === 'share' || accountName === 'p' || accountName === 'profile.php') {
-        accountName = segments[1] || (platform === 'instagram' ? defaultHandle : 'Facebook');
+      if (platform === 'instagram') {
+        let accountName = segments[0] || '';
+        if (['share', 'p', 'reel', 'reels', 'stories'].includes(accountName.toLowerCase())) {
+          accountName = '';
+        }
+        const decoded = accountName ? decodeURIComponent(accountName).replace(/^@/, '') : '';
+        return {
+          url: fullUrl,
+          displayName: decoded ? `@${decoded}` : `@${defaultHandle}`,
+        };
       }
 
-      const decoded = decodeURIComponent(accountName).replace(/^@/, '');
-      const displayName =
-        platform === 'instagram'
-          ? decoded
-            ? `@${decoded}`
-            : `@${defaultHandle}`
-          : decoded || defaultHandle;
+      // Facebook URL handling
+      const firstSeg = (segments[0] || '').toLowerCase();
+      let fbDisplayName = defaultHandle;
 
-      return { url: fullUrl, displayName };
+      if (firstSeg === 'people' && segments[1]) {
+        // e.g. /people/Dita-Henna-Art/100083...
+        fbDisplayName = formatReadableSocialName(segments[1]) || defaultHandle;
+      } else if (['share', 'p', 'profile.php', 'groups', 'photo', 'watch', 'reel'].includes(firstSeg)) {
+        // Share links or numeric profile.php links don't contain a clean username slug
+        fbDisplayName = defaultHandle;
+      } else if (segments[0]) {
+        // e.g. /dita.henna.art or /DitaHennaArt
+        const candidate = segments[0];
+        const isNumericId = /^\d+$/.test(candidate);
+        fbDisplayName = isNumericId
+          ? defaultHandle
+          : formatReadableSocialName(candidate) || defaultHandle;
+      }
+
+      return { url: fullUrl, displayName: fbDisplayName };
     } catch {
       // Fallback if malformed URL
     }

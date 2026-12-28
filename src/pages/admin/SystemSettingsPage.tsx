@@ -828,6 +828,9 @@ export const SystemSettingsPage: React.FC = () => {
                     <Facebook className="w-3.5 h-3.5 text-blue-600" />
                     <span>Tampil di publik: <strong>{parseSocialLink(settings.facebook, 'facebook').displayName}</strong></span>
                   </div>
+                  <p className="text-[10px] text-taupe-400">
+                    Tips: Jika memakai link <code>/share/...</code> atau <code>profile.php</code>, Anda juga bisa tulis format <code>Nama Akun | https://facebook.com/...</code>
+                  </p>
                 </div>
 
                 <div className="space-y-1.5">
