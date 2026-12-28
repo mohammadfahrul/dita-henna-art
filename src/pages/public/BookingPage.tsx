@@ -903,11 +903,10 @@ export const BookingPage: React.FC = () => {
                             error('Tanggal ini sedang ditutup dan tidak tersedia untuk pemesanan.');
                           }
                         }}
-                        className={`px-3 py-1.5 rounded-xl bg-white border focus:outline-none text-xs text-taupe-900 ${
-                          isSelectedDateBlocked
+                        className={`px-3 py-1.5 rounded-xl bg-white border focus:outline-none text-xs text-taupe-900 ${isSelectedDateBlocked
                             ? 'border-rose-500 focus:border-rose-600'
                             : 'border-champagne-300 focus:border-gold-500'
-                        }`}
+                          }`}
                       />
                     </div>
 
@@ -921,11 +920,10 @@ export const BookingPage: React.FC = () => {
                       <div className="space-y-1.5">
                         {!isSelectedDateBlocked && (
                           <p
-                            className={`text-[11px] ${
-                              getDaysDifference(formData.eventDate) < minBookingDays
+                            className={`text-[11px] ${getDaysDifference(formData.eventDate) < minBookingDays
                                 ? 'text-rose-600 font-semibold'
                                 : 'text-emerald-600 font-medium'
-                            }`}
+                              }`}
                           >
                             {getDaysDifference(formData.eventDate) < minBookingDays
                               ? `Tanggal terlalu dekat. Minimal H-${minBookingDays} sebelum acara.`

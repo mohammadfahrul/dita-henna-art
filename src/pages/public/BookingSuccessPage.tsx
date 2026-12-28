@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { motion } from 'motion/react';
-import { CheckCircle2, MessageCircle, Copy, Home, AlertCircle, Link2, Printer } from 'lucide-react';
+import { CheckCircle2, MessageCircle, Copy, Home, AlertCircle, Link2, Printer, ImageDown } from 'lucide-react';
 import { settingsService, DEFAULT_SETTINGS, SystemSettings } from '@/services/settingsService';
 import { createWhatsAppLink } from '@/utils/formatters';
 import { openPrintableBookingInvoice } from '@/utils/bookingInvoice';
+import { downloadBookingScheduleCard } from '@/utils/bookingCardImage';
 import { useToast } from '@/context/ToastContext';
 
 const RECENT_CODES_KEY = 'dita_recent_booking_codes';
@@ -126,14 +127,27 @@ export const BookingSuccessPage: React.FC = () => {
               <span>Salin Link Status</span>
             </button>
             {bookingData && (
-              <button
-                type="button"
-                onClick={() => openPrintableBookingInvoice(bookingData, settings)}
-                className="px-3.5 py-2 rounded-xl bg-white border border-champagne-300 hover:border-gold-400 text-xs font-medium text-taupe-700 inline-flex items-center gap-1.5 transition-colors"
-              >
-                <Printer className="w-3.5 h-3.5 text-gold-600" />
-                <span>Simpan / Cetak PDF</span>
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const ok = await downloadBookingScheduleCard(bookingData, settings);
+                    if (ok) success('Kartu jadwal berhasil diunduh sebagai gambar PNG.');
+                  }}
+                  className="px-3.5 py-2 rounded-xl bg-gold-50 border border-gold-400/70 hover:bg-gold-100 text-xs font-semibold text-taupe-900 inline-flex items-center gap-1.5 transition-colors"
+                >
+                  <ImageDown className="w-3.5 h-3.5 text-gold-700" />
+                  <span>Simpan Kartu (Gambar)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openPrintableBookingInvoice(bookingData, settings)}
+                  className="px-3.5 py-2 rounded-xl bg-white border border-champagne-300 hover:border-gold-400 text-xs font-medium text-taupe-700 inline-flex items-center gap-1.5 transition-colors"
+                >
+                  <Printer className="w-3.5 h-3.5 text-gold-600" />
+                  <span>Simpan / Cetak PDF</span>
+                </button>
+              </>
             )}
           </div>
           <p className="text-[11px] text-taupe-400">

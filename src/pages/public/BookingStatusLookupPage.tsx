@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
-import { Search, ShieldCheck, CheckCircle2, Clock, AlertCircle, Calendar, Upload, MessageCircle, Loader2, Star, PenLine, Printer, CalendarClock, X, History, Copy, Check, CreditCard } from 'lucide-react';
+import { Search, ShieldCheck, CheckCircle2, Clock, AlertCircle, Calendar, Upload, MessageCircle, Loader2, Star, PenLine, Printer, CalendarClock, X, History, Copy, Check, CreditCard, ImageDown } from 'lucide-react';
 import { bookingService } from '@/services/bookingService';
 import { paymentService } from '@/services/paymentService';
 import { settingsService, DEFAULT_SETTINGS, SystemSettings } from '@/services/settingsService';
@@ -11,6 +11,7 @@ import { formatRupiah, createWhatsAppLink, getDaysDifference, formatIndonesianDa
 import { useToast } from '@/context/ToastContext';
 import { processImageFile, isSupportedImageFile } from '@/utils/imageUpload';
 import { openPrintableBookingInvoice } from '@/utils/bookingInvoice';
+import { downloadBookingScheduleCard } from '@/utils/bookingCardImage';
 import { PublicAvailabilityCalendar } from '@/components/common/PublicAvailabilityCalendar';
 import { ScrollWordHeading } from '@/components/common/ScrollWordHeading';
 
@@ -922,6 +923,18 @@ export const BookingStatusLookupPage: React.FC = () => {
                   <span>Ajukan Ubah Jadwal</span>
                 </button>
               )}
+
+              <button
+                type="button"
+                onClick={async () => {
+                  const ok = await downloadBookingScheduleCard(booking, settings);
+                  if (ok) success('Kartu jadwal berhasil diunduh sebagai gambar PNG.');
+                }}
+                className="px-3.5 py-2 rounded-xl border border-gold-400/70 bg-gold-50 hover:bg-gold-100 text-taupe-900 text-xs font-semibold flex items-center gap-1.5 transition-colors"
+              >
+                <ImageDown className="w-3.5 h-3.5 text-gold-700" />
+                <span>Simpan Kartu (Gambar)</span>
+              </button>
 
               <button
                 type="button"

@@ -27,12 +27,14 @@ import {
   ExternalLink,
   Navigation,
   Calculator,
+  ImageDown,
 } from 'lucide-react';
 import { bookingService } from '@/services/bookingService';
 import { settingsService, DEFAULT_SETTINGS, SystemSettings } from '@/services/settingsService';
 import { supabase, isSupabaseConfigured } from '@/services/supabase';
 import { Booking, BookingStatus } from '@/types/database.types';
 import { formatRupiah, formatIndonesianDate, createWhatsAppLink, buildBookingWhatsAppMessage } from '@/utils/formatters';
+import { downloadBookingScheduleCard } from '@/utils/bookingCardImage';
 import {
   buildGoogleMapsUrl,
   calculateRecommendedTransport,
@@ -293,6 +295,17 @@ export const BookingDetailPage: React.FC = () => {
         </Link>
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={async () => {
+              const ok = await downloadBookingScheduleCard(booking, settings);
+              if (ok) success('Kartu jadwal berhasil diunduh sebagai gambar PNG.');
+            }}
+            className="px-4 py-2 rounded-xl bg-gold-50 border border-gold-400/70 hover:bg-gold-100 text-taupe-900 text-xs font-semibold flex items-center gap-1.5 shadow-soft transition-all"
+          >
+            <ImageDown className="w-3.5 h-3.5 text-gold-700" />
+            <span>Unduh Kartu (Gambar)</span>
+          </button>
           <button
             type="button"
             onClick={() => openPrintableBookingInvoice(booking, settings)}
