@@ -12,10 +12,12 @@ import {
   Eye,
   CheckCircle2,
   XCircle,
+  CalendarPlus,
 } from 'lucide-react';
 import { bookingService } from '@/services/bookingService';
 import { Booking } from '@/types/database.types';
 import { formatRupiah, formatIndonesianDate } from '@/utils/formatters';
+import { downloadAdminBookingIcs } from '@/utils/calendarIcs';
 import { useToast } from '@/context/ToastContext';
 
 export const CalendarPage: React.FC = () => {
@@ -343,17 +345,31 @@ export const CalendarPage: React.FC = () => {
                     </div>
                   </div>
 
-                  <div className="pt-2 border-t border-champagne-200 flex items-center justify-between">
+                  <div className="pt-2 border-t border-champagne-200 flex items-center justify-between gap-2">
                     <span className="font-mono font-semibold text-xs text-taupe-900">
                       {formatRupiah(b.total_amount)}
                     </span>
-                    <Link
-                      to={`/admin/bookings/${b.booking_code}`}
-                      className="text-xs text-gold-700 hover:text-gold-900 underline font-medium flex items-center gap-1"
-                    >
-                      <span>Rincian</span>
-                      <Eye className="w-3 h-3" />
-                    </Link>
+                    <div className="flex items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const ok = downloadAdminBookingIcs(b);
+                          if (ok) success(`Jadwal ${b.booking_code} (.ics) diunduh dengan pengingat H-1.`);
+                        }}
+                        className="text-xs text-taupe-700 hover:text-gold-700 font-medium flex items-center gap-1"
+                        title="Simpan ke Kalender HP (.ics)"
+                      >
+                        <CalendarPlus className="w-3.5 h-3.5 text-gold-600" />
+                        <span>Kalender HP</span>
+                      </button>
+                      <Link
+                        to={`/admin/bookings/${b.booking_code}`}
+                        className="text-xs text-gold-700 hover:text-gold-900 underline font-medium flex items-center gap-1"
+                      >
+                        <span>Rincian</span>
+                        <Eye className="w-3 h-3" />
+                      </Link>
+                    </div>
                   </div>
                 </div>
               ))

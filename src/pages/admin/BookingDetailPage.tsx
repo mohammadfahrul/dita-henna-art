@@ -28,9 +28,11 @@ import {
   Navigation,
   Calculator,
   ImageDown,
+  CalendarPlus,
 } from 'lucide-react';
 import { bookingService } from '@/services/bookingService';
 import { settingsService, DEFAULT_SETTINGS, SystemSettings } from '@/services/settingsService';
+import { downloadAdminBookingIcs } from '@/utils/calendarIcs';
 import { supabase, isSupabaseConfigured } from '@/services/supabase';
 import { Booking, BookingStatus } from '@/types/database.types';
 import { formatRupiah, formatIndonesianDate, createWhatsAppLink, buildBookingWhatsAppMessage } from '@/utils/formatters';
@@ -305,6 +307,17 @@ export const BookingDetailPage: React.FC = () => {
           >
             <ImageDown className="w-3.5 h-3.5 text-gold-700" />
             <span>Unduh Kartu (Gambar)</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              const ok = downloadAdminBookingIcs(booking);
+              if (ok) success('Jadwal (.ics) berhasil diunduh. Buka file untuk menyimpan pengingat H-1 ke kalender HP.');
+            }}
+            className="px-4 py-2 rounded-xl bg-white border border-champagne-300 hover:border-gold-400 text-taupe-800 text-xs font-medium flex items-center gap-1.5 shadow-soft transition-all"
+          >
+            <CalendarPlus className="w-3.5 h-3.5 text-gold-600" />
+            <span>Simpan ke Kalender HP</span>
           </button>
           <button
             type="button"

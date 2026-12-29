@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { motion } from 'motion/react';
-import { CheckCircle2, MessageCircle, Copy, Home, AlertCircle, Link2, Printer, ImageDown } from 'lucide-react';
+import { CheckCircle2, MessageCircle, Copy, Home, AlertCircle, Link2, Printer, ImageDown, CalendarPlus } from 'lucide-react';
 import { settingsService, DEFAULT_SETTINGS, SystemSettings } from '@/services/settingsService';
 import { createWhatsAppLink } from '@/utils/formatters';
 import { openPrintableBookingInvoice } from '@/utils/bookingInvoice';
 import { downloadBookingScheduleCard } from '@/utils/bookingCardImage';
+import { downloadClientBookingIcs } from '@/utils/calendarIcs';
 import { useToast } from '@/context/ToastContext';
 
 const RECENT_CODES_KEY = 'dita_recent_booking_codes';
@@ -146,6 +147,17 @@ export const BookingSuccessPage: React.FC = () => {
                 >
                   <Printer className="w-3.5 h-3.5 text-gold-600" />
                   <span>Simpan / Cetak PDF</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const ok = downloadClientBookingIcs(bookingData, settings);
+                    if (ok) success('File jadwal (.ics) berhasil diunduh. Buka file untuk menambahkan ke kalender HP Anda.');
+                  }}
+                  className="px-3.5 py-2 rounded-xl bg-white border border-champagne-300 hover:border-gold-400 text-xs font-medium text-taupe-700 inline-flex items-center gap-1.5 transition-colors"
+                >
+                  <CalendarPlus className="w-3.5 h-3.5 text-gold-600" />
+                  <span>Simpan ke Kalender HP</span>
                 </button>
               </>
             )}

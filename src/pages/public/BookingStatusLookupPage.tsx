@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
-import { Search, ShieldCheck, CheckCircle2, Clock, AlertCircle, Calendar, Upload, MessageCircle, Loader2, Star, PenLine, Printer, CalendarClock, X, History, Copy, Check, CreditCard, ImageDown } from 'lucide-react';
+import { Search, ShieldCheck, CheckCircle2, Clock, AlertCircle, Calendar, CalendarPlus, Upload, MessageCircle, Loader2, Star, PenLine, Printer, CalendarClock, X, History, Copy, Check, CreditCard, ImageDown } from 'lucide-react';
 import { bookingService } from '@/services/bookingService';
 import { paymentService } from '@/services/paymentService';
 import { settingsService, DEFAULT_SETTINGS, SystemSettings } from '@/services/settingsService';
@@ -12,6 +12,7 @@ import { useToast } from '@/context/ToastContext';
 import { processImageFile, isSupportedImageFile } from '@/utils/imageUpload';
 import { openPrintableBookingInvoice } from '@/utils/bookingInvoice';
 import { downloadBookingScheduleCard } from '@/utils/bookingCardImage';
+import { downloadClientBookingIcs } from '@/utils/calendarIcs';
 import { PublicAvailabilityCalendar } from '@/components/common/PublicAvailabilityCalendar';
 import { ScrollWordHeading } from '@/components/common/ScrollWordHeading';
 
@@ -934,6 +935,18 @@ export const BookingStatusLookupPage: React.FC = () => {
               >
                 <ImageDown className="w-3.5 h-3.5 text-gold-700" />
                 <span>Simpan Kartu (Gambar)</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  const ok = downloadClientBookingIcs(booking, settings);
+                  if (ok) success('File jadwal (.ics) diunduh. Buka file untuk menambahkan pengingat H-1 ke kalender HP Anda.');
+                }}
+                className="px-3.5 py-2 rounded-xl border border-champagne-300 hover:border-gold-400 bg-white text-taupe-800 text-xs font-medium flex items-center gap-1.5 transition-colors"
+              >
+                <CalendarPlus className="w-3.5 h-3.5 text-gold-600" />
+                <span>Simpan ke Kalender HP</span>
               </button>
 
               <button
