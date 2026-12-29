@@ -44,19 +44,59 @@ function parseWitaEventDates(
   return { start, end };
 }
 
-function triggerIcsDownload(filename: string, icsContent: string): boolean {
-  try {
-    const isIos =
-      typeof navigator !== 'undefined' &&
-      (/iPad|iPhone|iPod/.test(navigator.userAgent) ||
-        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
+function buildGoogleCalendarUrl(params: {
+  title: string;
+  location: string;
+  description: string;
+  start: Date;
+  end: Date;
+}): string {
+  const dates = `${toUtcIcsTimestamp(params.start)}/${toUtcIcsTimestamp(params.end)}`;
+  const url = new URL('https://calendar.google.com/calendar/render');
+  url.searchParams.set('action', 'TEMPLATE');
+  url.searchParams.set('text', params.title);
+  url.searchParams.set('dates', dates);
+  url.searchParams.set('location', params.location);
+  url.searchParams.set('details', params.description);
+  url.searchParams.set('ctz', 'Asia/Makassar');
+  return url.toString();
+}
 
-    // Di iOS Safari, navigasi ke data:text/calendar langsung membuka popup Apple Calendar
+function saveToDeviceCalendar(filename: string, params: BuildIcsParams): boolean {
+  try {
+    const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
+    const isIos =
+      /iPad|iPhone|iPod/.test(ua) ||
+      (typeof navigator !== 'undefined' &&
+        navigator.platform === 'MacIntel' &&
+        navigator.maxTouchPoints > 1);
+    const isAndroid = /Android/i.test(ua);
+
+    // 1. Android: buka Google Calendar template langsung agar tidak nyasar ke WPS / error .ics
+    if (isAndroid) {
+      const gcalUrl = buildGoogleCalendarUrl({
+        title: params.title,
+        location: params.location,
+        description: params.description,
+        start: params.start,
+        end: params.end,
+      });
+      const win = window.open(gcalUrl, '_blank', 'noopener,noreferrer');
+      if (!win) {
+        window.location.href = gcalUrl;
+      }
+      return true;
+    }
+
+    const icsContent = buildIcsContent(params);
+
+    // 2. iOS Safari: navigasi ke data:text/calendar langsung membuka popup Apple Calendar
     if (isIos) {
       window.location.href = `data:text/calendar;charset=utf-8,${encodeURIComponent(icsContent)}`;
       return true;
     }
 
+    // 3. Desktop: unduh file .ics
     const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -68,7 +108,7 @@ function triggerIcsDownload(filename: string, icsContent: string): boolean {
     setTimeout(() => URL.revokeObjectURL(url), 1500);
     return true;
   } catch (err) {
-    console.error('Failed to generate ICS file:', err);
+    console.error('Failed to open/download calendar event:', err);
     return false;
   }
 }
@@ -142,7 +182,7 @@ export function downloadClientBookingIcs(
     'Persiapan: Pastikan tangan dalam keadaan bersih dan bebas lotion sebelum pemasangan henna.',
   ];
 
-  const ics = buildIcsContent({
+  return saveToDeviceCalendar(`Jadwal-Henna-${code}.ics`, {
     uid: `client-${code}@ditahennaart`,
     title: `Sesi Henna — Dita Henna Art (${pkgName})`,
     location,
@@ -151,8 +191,6 @@ export function downloadClientBookingIcs(
     start: range.start,
     end: range.end,
   });
-
-  return triggerIcsDownload(`Jadwal-Henna-${code}.ics`, ics);
 }
 
 /**
@@ -196,7 +234,7 @@ export function downloadAdminBookingIcs(booking: any): boolean {
     mapsUrl ? `Google Maps Lokasi: ${mapsUrl}` : '',
   ].filter(Boolean);
 
-  const ics = buildIcsContent({
+  return saveToDeviceCalendar(`Admin-Jadwal-${code}.ics`, {
     uid: `admin-${code}@ditahennaart`,
     title: `[Henna] ${customerName} — ${pkgName} (${code})`,
     location,
@@ -205,6 +243,4 @@ export function downloadAdminBookingIcs(booking: any): boolean {
     start: range.start,
     end: range.end,
   });
-
-  return triggerIcsDownload(`Admin-Jadwal-${code}.ics`, ics);
 }

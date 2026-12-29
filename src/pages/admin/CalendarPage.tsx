@@ -354,7 +354,7 @@ export const CalendarPage: React.FC = () => {
                         type="button"
                         onClick={() => {
                           const ok = downloadAdminBookingIcs(b);
-                          if (ok) success(`Jadwal ${b.booking_code} (.ics) siap — tap "Buka" pada file unduhan untuk masuk ke Kalender HP.`);
+                          if (ok) success(`Jadwal ${b.booking_code} disiapkan untuk disimpan ke Kalender HP.`);
                         }}
                         className="text-xs text-taupe-700 hover:text-gold-700 font-medium flex items-center gap-1"
                         title="Simpan ke Kalender HP (.ics)"

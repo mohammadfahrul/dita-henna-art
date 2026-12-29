@@ -152,7 +152,7 @@ export const BookingSuccessPage: React.FC = () => {
                   type="button"
                   onClick={() => {
                     const ok = downloadClientBookingIcs(bookingData, settings);
-                    if (ok) success('File jadwal (.ics) siap — tap "Buka" pada notifikasi unduhan untuk menyimpannya ke Kalender HP.');
+                    if (ok) success('Jadwal disiapkan untuk disimpan ke Kalender HP Anda.');
                   }}
                   className="px-3.5 py-2 rounded-xl bg-white border border-champagne-300 hover:border-gold-400 text-xs font-medium text-taupe-700 inline-flex items-center gap-1.5 transition-colors"
                 >
