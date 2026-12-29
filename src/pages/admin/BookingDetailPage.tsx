@@ -312,7 +312,7 @@ export const BookingDetailPage: React.FC = () => {
             type="button"
             onClick={() => {
               const ok = downloadAdminBookingIcs(booking);
-              if (ok) success('Jadwal (.ics) berhasil diunduh. Buka file untuk menyimpan pengingat H-1 ke kalender HP.');
+              if (ok) success('File jadwal (.ics) siap — tap "Buka" pada notifikasi unduhan untuk menyimpan pengingat H-1 ke Kalender HP.');
             }}
             className="px-4 py-2 rounded-xl bg-white border border-champagne-300 hover:border-gold-400 text-taupe-800 text-xs font-medium flex items-center gap-1.5 shadow-soft transition-all"
           >

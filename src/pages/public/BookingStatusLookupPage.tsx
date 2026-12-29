@@ -941,7 +941,7 @@ export const BookingStatusLookupPage: React.FC = () => {
                 type="button"
                 onClick={() => {
                   const ok = downloadClientBookingIcs(booking, settings);
-                  if (ok) success('File jadwal (.ics) diunduh. Buka file untuk menambahkan pengingat H-1 ke kalender HP Anda.');
+                  if (ok) success('File jadwal (.ics) siap — tap "Buka" pada notifikasi unduhan untuk menyimpan pengingat H-1 ke Kalender HP.');
                 }}
                 className="px-3.5 py-2 rounded-xl border border-champagne-300 hover:border-gold-400 bg-white text-taupe-800 text-xs font-medium flex items-center gap-1.5 transition-colors"
               >

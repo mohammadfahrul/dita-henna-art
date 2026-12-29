@@ -46,6 +46,17 @@ function parseWitaEventDates(
 
 function triggerIcsDownload(filename: string, icsContent: string): boolean {
   try {
+    const isIos =
+      typeof navigator !== 'undefined' &&
+      (/iPad|iPhone|iPod/.test(navigator.userAgent) ||
+        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
+
+    // Di iOS Safari, navigasi ke data:text/calendar langsung membuka popup Apple Calendar
+    if (isIos) {
+      window.location.href = `data:text/calendar;charset=utf-8,${encodeURIComponent(icsContent)}`;
+      return true;
+    }
+
     const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
