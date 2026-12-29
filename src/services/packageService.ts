@@ -91,19 +91,24 @@ export const packageService = {
    * Fetch active additional services (bridesmaid, palm henna, transport)
    */
   async getAdditionalServices(includeInactive = false): Promise<AdditionalService[]> {
+    const filterTransport = (list: AdditionalService[]) =>
+      list.filter((s) => s.code !== 'TRANSPORT');
+
     if (!isSupabaseConfigured) {
       const saved = localStorage.getItem(LOCAL_SERVICES_KEY);
       if (saved) {
-        const parsed = JSON.parse(saved);
+        const parsed = filterTransport(JSON.parse(saved));
         return includeInactive ? parsed : parsed.filter((s: AdditionalService) => s.is_active);
       }
-      return includeInactive ? INITIAL_ADDITIONAL_SERVICES : INITIAL_ADDITIONAL_SERVICES.filter((s) => s.is_active);
+      const fallback = filterTransport(INITIAL_ADDITIONAL_SERVICES);
+      return includeInactive ? fallback : fallback.filter((s) => s.is_active);
     }
 
     try {
       let query = supabase
         .from('additional_services')
         .select('*')
+        .neq('code', 'TRANSPORT')
         .order('sort_order', { ascending: true });
 
       if (!includeInactive) {
@@ -112,22 +117,26 @@ export const packageService = {
 
       const { data, error } = await query;
 
-      if (error || !data || data.length === 0) {
-        return includeInactive ? INITIAL_ADDITIONAL_SERVICES : INITIAL_ADDITIONAL_SERVICES.filter((s) => s.is_active);
+      if (error || !data) {
+        const fallback = filterTransport(INITIAL_ADDITIONAL_SERVICES);
+        return includeInactive ? fallback : fallback.filter((s) => s.is_active);
       }
 
-      return data.map((s: any) => ({
-        id: s.id,
-        code: s.code,
-        name: s.name,
-        unit: s.unit,
-        price_per_unit: Number(s.price_per_unit),
-        description: s.description,
-        is_active: s.is_active,
-      }));
+      return data
+        .filter((s: any) => s.code !== 'TRANSPORT')
+        .map((s: any) => ({
+          id: s.id,
+          code: s.code,
+          name: s.name,
+          unit: s.unit,
+          price_per_unit: Number(s.price_per_unit),
+          description: s.description,
+          is_active: s.is_active,
+        }));
     } catch (err) {
       console.error('Error fetching additional services:', err);
-      return includeInactive ? INITIAL_ADDITIONAL_SERVICES : INITIAL_ADDITIONAL_SERVICES.filter((s) => s.is_active);
+      const fallback = filterTransport(INITIAL_ADDITIONAL_SERVICES);
+      return includeInactive ? fallback : fallback.filter((s) => s.is_active);
     }
   },
 
@@ -253,6 +262,25 @@ export const packageService = {
       return s;
     });
     localStorage.setItem(LOCAL_SERVICES_KEY, JSON.stringify(updated));
+
+    if (isSupabaseConfigured) {
+      try {
+        const { error } = await supabase
+          .from('additional_services')
+          .update({
+            code: updates.code,
+            name: updates.name,
+            unit: updates.unit,
+            price_per_unit: updates.price_per_unit,
+            description: updates.description,
+            is_active: updates.is_active,
+          })
+          .eq('id', id);
+        if (error) console.warn('Supabase updateAdditionalService warning:', error);
+      } catch (err) {
+        console.warn('Supabase updateAdditionalService error:', err);
+      }
+    }
     return true;
   },
 
@@ -260,12 +288,48 @@ export const packageService = {
    * Admin: Create additional service
    */
   async createAdditionalService(newService: Omit<AdditionalService, 'id'>): Promise<boolean> {
+    const services = await this.getAdditionalServices(true);
+
+    if (isSupabaseConfigured) {
+      try {
+        const { data, error } = await supabase
+          .from('additional_services')
+          .insert({
+            code: newService.code,
+            name: newService.name,
+            unit: newService.unit,
+            price_per_unit: newService.price_per_unit,
+            description: newService.description,
+            is_active: newService.is_active,
+            sort_order: services.length + 1,
+          })
+          .select()
+          .single();
+
+        if (!error && data) {
+          services.push({
+            id: data.id,
+            code: data.code,
+            name: data.name,
+            unit: data.unit,
+            price_per_unit: Number(data.price_per_unit),
+            description: data.description,
+            is_active: data.is_active,
+          });
+          localStorage.setItem(LOCAL_SERVICES_KEY, JSON.stringify(services));
+          return true;
+        }
+        if (error) console.warn('Supabase createAdditionalService warning:', error);
+      } catch (err) {
+        console.warn('Supabase createAdditionalService error:', err);
+      }
+    }
+
     const id = Math.random().toString(36).substring(2, 10);
     const item: AdditionalService = {
       id,
       ...newService,
     };
-    const services = await this.getAdditionalServices(true);
     services.push(item);
     localStorage.setItem(LOCAL_SERVICES_KEY, JSON.stringify(services));
     return true;
@@ -275,6 +339,20 @@ export const packageService = {
    * Admin: Delete additional service
    */
   async deleteAdditionalService(id: string): Promise<boolean> {
+    if (isSupabaseConfigured) {
+      try {
+        const { error } = await supabase
+          .from('additional_services')
+          .delete()
+          .eq('id', id);
+        if (error) {
+          console.warn('Supabase deleteAdditionalService warning:', error);
+        }
+      } catch (err) {
+        console.warn('Supabase deleteAdditionalService error:', err);
+      }
+    }
+
     const services = await this.getAdditionalServices(true);
     const filtered = services.filter((s) => s.id !== id);
     localStorage.setItem(LOCAL_SERVICES_KEY, JSON.stringify(filtered));

@@ -104,15 +104,6 @@ export const INITIAL_ADDITIONAL_SERVICES: AdditionalService[] = [
     description: 'Ukiran henna halus pada sisi telapak tangan untuk melengkapi keindahan foto bridal.',
     is_active: true,
   },
-  {
-    id: 'addon-transport',
-    name: 'Biaya Transportasi',
-    code: 'TRANSPORT',
-    unit: 'lokasi',
-    price_per_unit: 0,
-    description: 'Biaya menyesuaikan lokasi acara dan akan dihitung oleh admin setelah verifikasi alamat.',
-    is_active: true,
-  },
 ];
 
 export interface BookingTermsSettings {

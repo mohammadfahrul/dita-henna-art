@@ -126,7 +126,7 @@ export const ServicesManagementPage: React.FC = () => {
             Manajemen Layanan Tambahan (Add-ons)
           </h1>
           <p className="text-xs sm:text-sm text-taupe-500 font-light mt-1">
-            Kelola tarif bridesmaid, henna telapak tangan, biaya transportasi, dan opsi layanan ekstra lainnya.
+            Kelola tarif henna bridesmaid, henna telapak tangan, dan opsi layanan tambahan lainnya.
           </p>
         </div>
 
