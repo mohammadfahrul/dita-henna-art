@@ -898,18 +898,18 @@ export const BookingStatusLookupPage: React.FC = () => {
             </div>
           )}
 
-          <div className="pt-2 flex flex-wrap items-center justify-between gap-3 border-t border-champagne-200">
+          <div className="pt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t border-champagne-200">
             <a
               href={waHelp}
               target="_blank"
               rel="noreferrer"
-              className="text-xs text-taupe-600 hover:text-gold-600 flex items-center gap-1.5"
+              className="text-xs text-taupe-600 hover:text-gold-600 flex items-center gap-1.5 justify-center sm:justify-start"
             >
-              <MessageCircle className="w-4 h-4 text-emerald-500" />
+              <MessageCircle className="w-4 h-4 text-emerald-500 shrink-0" />
               <span>Ada pertanyaan mengenai booking ini? Chat Admin WhatsApp</span>
             </a>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-stretch sm:items-center gap-2 w-full sm:w-auto">
               {canRequestReschedule && (
                 <button
                   type="button"
@@ -918,10 +918,10 @@ export const BookingStatusLookupPage: React.FC = () => {
                     setRescheduleTime(booking.event_time || '08:00');
                     setRescheduleModalOpen(true);
                   }}
-                  className="px-3.5 py-2 rounded-xl border border-champagne-300 hover:border-gold-400 bg-white text-xs font-medium text-taupe-800 flex items-center gap-1.5 transition-colors"
+                  className="min-h-[40px] px-3 sm:px-3.5 py-2 rounded-xl border border-champagne-300 hover:border-gold-400 bg-white text-[11px] sm:text-xs font-medium text-taupe-800 flex items-center justify-center gap-1.5 transition-colors"
                 >
-                  <CalendarClock className="w-3.5 h-3.5 text-gold-600" />
-                  <span>Ajukan Ubah Jadwal</span>
+                  <CalendarClock className="w-3.5 h-3.5 text-gold-600 shrink-0" />
+                  <span className="truncate">Ubah Jadwal</span>
                 </button>
               )}
 
@@ -931,10 +931,10 @@ export const BookingStatusLookupPage: React.FC = () => {
                   const ok = await downloadBookingScheduleCard(booking, settings);
                   if (ok) success('Kartu jadwal berhasil diunduh sebagai gambar PNG.');
                 }}
-                className="px-3.5 py-2 rounded-xl border border-gold-400/70 bg-gold-50 hover:bg-gold-100 text-taupe-900 text-xs font-semibold flex items-center gap-1.5 transition-colors"
+                className="min-h-[40px] px-3 sm:px-3.5 py-2 rounded-xl border border-gold-300 bg-gold-50/90 hover:bg-gold-100 text-taupe-900 text-[11px] sm:text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors"
               >
-                <ImageDown className="w-3.5 h-3.5 text-gold-700" />
-                <span>Simpan Kartu (Gambar)</span>
+                <ImageDown className="w-3.5 h-3.5 text-gold-700 shrink-0" />
+                <span className="truncate">Simpan Kartu</span>
               </button>
 
               <button
@@ -943,19 +943,19 @@ export const BookingStatusLookupPage: React.FC = () => {
                   const ok = downloadClientBookingIcs(booking, settings);
                   if (ok) success('Jadwal disiapkan untuk disimpan ke Kalender HP Anda.');
                 }}
-                className="px-3.5 py-2 rounded-xl border border-champagne-300 hover:border-gold-400 bg-white text-taupe-800 text-xs font-medium flex items-center gap-1.5 transition-colors"
+                className="min-h-[40px] px-3 sm:px-3.5 py-2 rounded-xl border border-champagne-300 hover:border-gold-400 bg-white text-taupe-800 text-[11px] sm:text-xs font-medium flex items-center justify-center gap-1.5 transition-colors"
               >
-                <CalendarPlus className="w-3.5 h-3.5 text-gold-600" />
-                <span>Simpan ke Kalender HP</span>
+                <CalendarPlus className="w-3.5 h-3.5 text-gold-600 shrink-0" />
+                <span className="truncate">Kalender HP</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => openPrintableBookingInvoice(booking, settings)}
-                className="px-3.5 py-2 rounded-xl bg-taupe-900 hover:bg-taupe-800 text-ivory-50 text-xs font-medium flex items-center gap-1.5 transition-colors"
+                className="min-h-[40px] px-3 sm:px-3.5 py-2 rounded-xl bg-taupe-900 hover:bg-taupe-800 text-ivory-50 text-[11px] sm:text-xs font-medium flex items-center justify-center gap-1.5 transition-colors"
               >
-                <Printer className="w-3.5 h-3.5 text-gold-300" />
-                <span>Cetak / Unduh Bukti PDF</span>
+                <Printer className="w-3.5 h-3.5 text-gold-300 shrink-0" />
+                <span className="truncate">Bukti PDF</span>
               </button>
             </div>
           </div>

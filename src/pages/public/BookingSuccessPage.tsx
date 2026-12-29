@@ -79,13 +79,13 @@ export const BookingSuccessPage: React.FC = () => {
   const waLink = createWhatsAppLink(whatsappNumber, waMessage);
 
   return (
-    <div className="max-w-2xl mx-auto px-4 py-12 pb-24 space-y-8">
+    <div className="max-w-2xl mx-auto px-3.5 sm:px-4 py-8 sm:py-12 pb-24 space-y-6 sm:space-y-8">
       {/* Success Card */}
       <motion.div
         initial={{ opacity: 0, y: 18, scale: 0.98 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-        className="card-luxury p-8 sm:p-10 rounded-3xl border border-champagne-300 text-center space-y-6"
+        className="card-luxury p-5 sm:p-10 rounded-3xl border border-champagne-300 text-center space-y-5 sm:space-y-6"
       >
         <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto shadow-soft">
           <CheckCircle2 className="w-8 h-8" />
@@ -102,30 +102,30 @@ export const BookingSuccessPage: React.FC = () => {
         </div>
 
         {/* Booking Code Box */}
-        <div className="bg-ivory-100 p-6 rounded-2xl border border-champagne-300 space-y-2">
-          <span className="text-xs uppercase tracking-widest text-taupe-400 font-semibold block">
+        <div className="bg-gradient-to-b from-ivory-100 to-champagne-100/50 p-4 sm:p-6 rounded-2xl border border-champagne-300 space-y-3.5">
+          <span className="text-[11px] uppercase tracking-widest text-taupe-400 font-semibold block">
             Kode Booking Unik Anda:
           </span>
-          <div className="flex items-center justify-center gap-3">
-            <span className="font-mono text-2xl sm:text-3xl font-bold tracking-wider text-taupe-900">
+          <div className="flex items-center justify-center gap-2.5">
+            <span className="font-mono text-xl sm:text-3xl font-bold tracking-wider text-taupe-900">
               {code}
             </span>
             <button
               onClick={copyBookingCode}
-              className="p-2 rounded-xl bg-white border border-champagne-300 hover:bg-champagne-100 text-taupe-700 transition-colors"
+              className="p-2 rounded-xl bg-white border border-champagne-300 hover:border-gold-400 hover:bg-champagne-50 text-taupe-700 transition-colors shadow-sm"
               title="Salin Kode Booking"
             >
               <Copy className="w-4 h-4 text-gold-600" />
             </button>
           </div>
-          <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+          <div className={bookingData ? 'grid grid-cols-2 gap-2.5 pt-1 w-full' : 'flex justify-center pt-1'}>
             <button
               type="button"
               onClick={copyStatusLink}
-              className="px-3.5 py-2 rounded-xl bg-white border border-champagne-300 hover:border-gold-400 text-xs font-medium text-taupe-700 inline-flex items-center gap-1.5 transition-colors"
+              className="min-h-[42px] px-3 py-2 rounded-xl bg-white border border-champagne-300 hover:border-gold-400 hover:bg-champagne-50/60 text-[11px] sm:text-xs font-medium text-taupe-800 inline-flex items-center justify-center gap-1.5 transition-colors shadow-sm"
             >
-              <Link2 className="w-3.5 h-3.5 text-gold-600" />
-              <span>Salin Link Status</span>
+              <Link2 className="w-3.5 h-3.5 text-gold-600 shrink-0" />
+              <span className="truncate">Salin Link Status</span>
             </button>
             {bookingData && (
               <>
@@ -135,18 +135,18 @@ export const BookingSuccessPage: React.FC = () => {
                     const ok = await downloadBookingScheduleCard(bookingData, settings);
                     if (ok) success('Kartu jadwal berhasil diunduh sebagai gambar PNG.');
                   }}
-                  className="px-3.5 py-2 rounded-xl bg-gold-50 border border-gold-400/70 hover:bg-gold-100 text-xs font-semibold text-taupe-900 inline-flex items-center gap-1.5 transition-colors"
+                  className="min-h-[42px] px-3 py-2 rounded-xl bg-gold-50/90 border border-gold-300 hover:bg-gold-100 text-[11px] sm:text-xs font-semibold text-taupe-900 inline-flex items-center justify-center gap-1.5 transition-colors shadow-sm"
                 >
-                  <ImageDown className="w-3.5 h-3.5 text-gold-700" />
-                  <span>Simpan Kartu (Gambar)</span>
+                  <ImageDown className="w-3.5 h-3.5 text-gold-700 shrink-0" />
+                  <span className="truncate">Simpan Kartu</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => openPrintableBookingInvoice(bookingData, settings)}
-                  className="px-3.5 py-2 rounded-xl bg-white border border-champagne-300 hover:border-gold-400 text-xs font-medium text-taupe-700 inline-flex items-center gap-1.5 transition-colors"
+                  className="min-h-[42px] px-3 py-2 rounded-xl bg-white border border-champagne-300 hover:border-gold-400 hover:bg-champagne-50/60 text-[11px] sm:text-xs font-medium text-taupe-800 inline-flex items-center justify-center gap-1.5 transition-colors shadow-sm"
                 >
-                  <Printer className="w-3.5 h-3.5 text-gold-600" />
-                  <span>Simpan / Cetak PDF</span>
+                  <Printer className="w-3.5 h-3.5 text-gold-600 shrink-0" />
+                  <span className="truncate">Cetak / PDF</span>
                 </button>
                 <button
                   type="button"
@@ -154,25 +154,25 @@ export const BookingSuccessPage: React.FC = () => {
                     const ok = downloadClientBookingIcs(bookingData, settings);
                     if (ok) success('Jadwal disiapkan untuk disimpan ke Kalender HP Anda.');
                   }}
-                  className="px-3.5 py-2 rounded-xl bg-white border border-champagne-300 hover:border-gold-400 text-xs font-medium text-taupe-700 inline-flex items-center gap-1.5 transition-colors"
+                  className="min-h-[42px] px-3 py-2 rounded-xl bg-white border border-champagne-300 hover:border-gold-400 hover:bg-champagne-50/60 text-[11px] sm:text-xs font-medium text-taupe-800 inline-flex items-center justify-center gap-1.5 transition-colors shadow-sm"
                 >
-                  <CalendarPlus className="w-3.5 h-3.5 text-gold-600" />
-                  <span>Simpan ke Kalender HP</span>
+                  <CalendarPlus className="w-3.5 h-3.5 text-gold-600 shrink-0" />
+                  <span className="truncate">Kalender HP</span>
                 </button>
               </>
             )}
           </div>
-          <p className="text-[11px] text-taupe-400">
+          <p className="text-[11px] text-taupe-500 leading-relaxed pt-0.5">
             Simpan kode atau link status untuk memantau persetujuan admin sewaktu-waktu.
           </p>
         </div>
 
         {/* Reminder note */}
-        <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-left flex items-start gap-3">
-          <AlertCircle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
-          <div className="text-xs text-amber-900 leading-relaxed font-light">
-            <strong className="font-semibold block text-amber-950">Penting: Jangan Transfer DP Sekarang</strong>
-            Admin kami akan meninjau jadwal dan ketersediaan slot terlebih dahulu. Anda hanya akan diminta mentransfer DP sesuai kesepakatan setelah admin mengubah status booking menjadi <strong>APPROVED</strong>.
+        <div className="p-4 rounded-2xl bg-champagne-100/70 border border-gold-300/70 text-left flex items-start gap-3">
+          <AlertCircle className="w-5 h-5 text-gold-600 shrink-0 mt-0.5" />
+          <div className="text-xs text-taupe-700 leading-relaxed font-light">
+            <strong className="font-semibold block text-taupe-900 mb-0.5">Penting: Jangan Transfer DP Sekarang</strong>
+            Admin kami akan meninjau jadwal dan ketersediaan slot terlebih dahulu. Anda hanya akan diminta mentransfer DP sesuai kesepakatan setelah admin mengubah status booking menjadi <strong className="text-gold-700 font-semibold">APPROVED</strong>.
           </div>
         </div>
 
