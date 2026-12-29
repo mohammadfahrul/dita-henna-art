@@ -129,20 +129,34 @@ export const PackagesManagementPage: React.FC = () => {
     e.preventDefault();
     setIsSaving(true);
 
+    // Auto-include any pending text in newFeatureInput if admin forgot to click "Tambah"
+    const mergedFeatures = [
+      ...formData.features,
+      ...(newFeatureInput.trim() ? [newFeatureInput.trim()] : []),
+    ]
+      .map((f) => f.trim())
+      .filter(Boolean);
+
+    const payloadToSave = {
+      ...formData,
+      features: mergedFeatures,
+    };
+
     try {
       if (editingPackage) {
-        await packageService.updatePackage(editingPackage.id, formData);
-        success(`Paket ${formData.name} berhasil diperbarui.`);
+        await packageService.updatePackage(editingPackage.id, payloadToSave);
+        success(`Paket ${payloadToSave.name} dan fasilitasnya berhasil disimpan.`);
       } else {
-        const slug = formData.slug || formData.name.toLowerCase().replace(/[^a-z0-9]/g, '-');
+        const slug = payloadToSave.slug || payloadToSave.name.toLowerCase().replace(/[^a-z0-9]/g, '-');
         await packageService.createPackage({
-          ...formData,
+          ...payloadToSave,
           slug,
           sort_order: packages.length + 1,
         });
-        success(`Paket baru ${formData.name} berhasil ditambahkan.`);
+        success(`Paket baru ${payloadToSave.name} berhasil ditambahkan.`);
       }
 
+      setNewFeatureInput('');
       setModalOpen(false);
       loadPackages();
     } catch {
@@ -300,26 +314,30 @@ export const PackagesManagementPage: React.FC = () => {
 
       {/* Create / Edit Package Modal */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-taupe-950/70 backdrop-blur-sm animate-in fade-in">
-          <div className="bg-white rounded-3xl max-w-2xl w-full p-6 sm:p-8 space-y-6 border border-champagne-300 shadow-2xl max-h-[90vh] overflow-y-auto">
-            <div className="flex items-start justify-between border-b border-champagne-200 pb-3">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-taupe-950/70 backdrop-blur-sm animate-in fade-in">
+          <div className="bg-white rounded-3xl max-w-2xl w-full border border-champagne-300 shadow-2xl max-h-[90vh] flex flex-col overflow-hidden">
+            {/* Fixed Modal Header */}
+            <div className="flex items-start justify-between border-b border-champagne-200 px-5 sm:px-8 py-4 sm:py-5 shrink-0 bg-white">
               <div>
                 <span className="badge-gold text-[10px]">
                   {editingPackage ? 'Edit Paket Henna' : 'Tambah Paket Baru'}
                 </span>
-                <h3 className="font-serif text-2xl font-medium text-taupe-900 mt-1">
+                <h3 className="font-serif text-xl sm:text-2xl font-medium text-taupe-900 mt-1">
                   {editingPackage ? editingPackage.name : 'Formulir Paket Baru'}
                 </h3>
               </div>
               <button
+                type="button"
                 onClick={() => setModalOpen(false)}
-                className="text-taupe-400 hover:text-taupe-800 p-1"
+                className="text-taupe-400 hover:text-taupe-800 p-1.5 rounded-xl hover:bg-champagne-100 transition-colors"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-4 text-xs">
+            <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0 text-xs">
+              {/* Scrollable Form Body */}
+              <div className="flex-1 overflow-y-auto px-5 sm:px-8 py-5 space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1">
                   <label className="font-semibold text-taupe-700 block">Nama Paket:</label>
@@ -409,14 +427,27 @@ export const PackagesManagementPage: React.FC = () => {
               />
 
               {/* Dynamic Feature List Manager */}
-              <div className="space-y-2 pt-2 border-t border-champagne-200">
-                <label className="font-semibold text-taupe-700 block text-xs">
-                  Daftar Fasilitas Paket:
-                </label>
+              <div className="space-y-2.5 pt-3 border-t border-champagne-200">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="font-semibold text-taupe-700 block text-xs">
+                    Daftar Fasilitas Paket ({formData.features.filter((f) => f.trim()).length} poin):
+                  </label>
+                  <button
+                    type="submit"
+                    disabled={isSaving}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-gold-50 hover:bg-gold-100 text-gold-700 border border-gold-300 text-[11px] font-semibold transition-colors disabled:opacity-50"
+                  >
+                    <Save className="w-3 h-3" />
+                    <span>{isSaving ? 'Menyimpan...' : 'Simpan Fasilitas'}</span>
+                  </button>
+                </div>
 
-                <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+                <div className="space-y-1.5 max-h-52 overflow-y-auto pr-1">
                   {formData.features.map((feat, idx) => (
                     <div key={idx} className="flex items-center gap-2">
+                      <span className="text-[10px] font-mono text-taupe-400 w-5 text-right shrink-0">
+                        {idx + 1}.
+                      </span>
                       <input
                         type="text"
                         value={feat}
@@ -425,12 +456,14 @@ export const PackagesManagementPage: React.FC = () => {
                           updated[idx] = e.target.value;
                           setFormData({ ...formData, features: updated });
                         }}
+                        placeholder="Isi poin fasilitas..."
                         className="flex-1 p-2 rounded-xl border border-champagne-300 text-xs text-taupe-900 focus:border-gold-500 focus:outline-none"
                       />
                       <button
                         type="button"
                         onClick={() => handleRemoveFeature(idx)}
-                        className="p-2 text-rose-500 hover:text-rose-700 rounded-lg"
+                        className="p-2 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition-colors"
+                        title="Hapus fasilitas ini"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -455,12 +488,15 @@ export const PackagesManagementPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={handleAddFeature}
-                    className="px-3 py-2 bg-champagne-200 hover:bg-champagne-300 text-taupe-800 rounded-xl font-medium flex items-center gap-1"
+                    className="px-3 py-2 bg-champagne-200 hover:bg-champagne-300 text-taupe-800 rounded-xl font-medium flex items-center gap-1 shrink-0"
                   >
                     <PlusCircle className="w-3.5 h-3.5 text-gold-600" />
                     <span>Tambah</span>
                   </button>
                 </div>
+                <p className="text-[11px] text-taupe-400">
+                  Tip: Setelah menambah, mengubah, atau menghapus poin fasilitas, klik <strong>Simpan Fasilitas</strong> atau <strong>Simpan Paket</strong> di bawah agar tersimpan ke server.
+                </p>
               </div>
 
               {/* Active Toggle */}
@@ -476,9 +512,10 @@ export const PackagesManagementPage: React.FC = () => {
                   Tampilkan paket ini secara publik di website (Status Aktif)
                 </label>
               </div>
+              </div>
 
-              {/* Submit Buttons */}
-              <div className="flex items-center justify-end gap-3 pt-4 border-t border-champagne-200">
+              {/* Sticky Submit Footer */}
+              <div className="flex items-center justify-end gap-3 px-5 sm:px-8 py-3.5 sm:py-4 border-t border-champagne-200 bg-ivory-50/95 shrink-0">
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
@@ -489,7 +526,7 @@ export const PackagesManagementPage: React.FC = () => {
                 <button
                   type="submit"
                   disabled={isSaving}
-                  className="btn-gold text-xs px-6 py-2.5 flex items-center gap-1.5 disabled:opacity-50"
+                  className="btn-gold text-xs px-6 py-2.5 flex items-center gap-1.5 disabled:opacity-50 shadow-soft"
                 >
                   <Save className="w-3.5 h-3.5" />
                   <span>{isSaving ? 'Menyimpan...' : 'Simpan Paket'}</span>

@@ -156,20 +156,49 @@ export const packageService = {
 
     if (isSupabaseConfigured) {
       try {
+        const updatePayload: Record<string, any> = {
+          updated_at: new Date().toISOString(),
+        };
+        if (resolvedUpdates.name !== undefined) updatePayload.name = resolvedUpdates.name;
+        if (resolvedUpdates.tagline !== undefined) updatePayload.tagline = resolvedUpdates.tagline;
+        if (resolvedUpdates.price !== undefined) updatePayload.price = resolvedUpdates.price;
+        if (resolvedUpdates.description !== undefined) updatePayload.description = resolvedUpdates.description;
+        if (resolvedUpdates.image_url !== undefined) updatePayload.image_url = resolvedUpdates.image_url;
+        if (resolvedUpdates.is_active !== undefined) updatePayload.is_active = resolvedUpdates.is_active;
+
         const { error } = await supabase
           .from('packages')
-          .update({
-            name: resolvedUpdates.name,
-            tagline: resolvedUpdates.tagline,
-            price: resolvedUpdates.price,
-            description: resolvedUpdates.description,
-            image_url: resolvedUpdates.image_url,
-            is_active: resolvedUpdates.is_active,
-            updated_at: new Date().toISOString(),
-          })
+          .update(updatePayload)
           .eq('id', id);
 
         if (error) console.warn('Supabase updatePackage warning:', error);
+
+        if (Array.isArray(resolvedUpdates.features)) {
+          const cleanFeatures = resolvedUpdates.features
+            .map((f) => f.trim())
+            .filter(Boolean);
+
+          const { error: deleteFeatErr } = await supabase
+            .from('package_features')
+            .delete()
+            .eq('package_id', id);
+
+          if (deleteFeatErr) {
+            console.warn('Supabase delete package_features warning:', deleteFeatErr);
+          } else if (cleanFeatures.length > 0) {
+            const rows = cleanFeatures.map((feature_text, idx) => ({
+              package_id: id,
+              feature_text,
+              sort_order: idx + 1,
+            }));
+            const { error: insertFeatErr } = await supabase
+              .from('package_features')
+              .insert(rows);
+            if (insertFeatErr) {
+              console.warn('Supabase insert package_features warning:', insertFeatErr);
+            }
+          }
+        }
       } catch (err) {
         console.warn('Supabase updatePackage error:', err);
       }
